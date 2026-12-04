@@ -10,7 +10,7 @@ This repository holds:
 - the generator that builds one product file per product from published
   GitHub releases and security advisories (`cmd/generate`)
 - the update service that serves the product files and counts Wander
-  checks (planned)
+  checks (`cmd/updates`)
 - a small Go client package that Open Wander products import (planned)
 
 ## Endpoints
@@ -56,10 +56,16 @@ only) before anything can scrape it.
 
 Build locally with `make image`.
 
+## Documentation
+
+- [docs/runbook.md](docs/runbook.md): deployment, backup and operation
+- [docs/metrics.md](docs/metrics.md): the metrics the service exposes
+
 ## Status
 
-The schema, the generator and the update service are built. The client package
-is not built yet. The design is in [prds/active/prd-update-check-v1.md](prds/active/prd-update-check-v1.md).
+The schema, the generator and the update service are built. Deployment is the
+operator's step; see the [runbook](docs/runbook.md). The client package is not
+built yet. The design is in [prds/done/prd-update-check-v1.md](prds/done/prd-update-check-v1.md).
 
 ## Licence
 

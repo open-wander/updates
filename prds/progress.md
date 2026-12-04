@@ -182,3 +182,24 @@
 - Hand-off for 4.2: set UPDATES_METRICS_LISTEN in the job (default is
   loopback); the first ghcr.io push creates a private package, so make it
   public; the host volume directory must be writable by UID 65532.
+
+## 2026-12-04 - Task 4.2: job, volume and runbook
+
+- Files: deploy/updates.nomad.hcl, deploy/updates-volume.hcl,
+  deploy/deploy_test.go (content checks, whitespace-insensitive),
+  docs/runbook.md, README documentation links.
+- Advisor plan: REVISE. Wander's dynamic host volume docs show
+  single-node-writer, not the CSI mode single-node-single-writer; the mkdir
+  plugin takes uid/gid/mode parameters as quoted strings.
+- Owner decision 2026-12-04: no privacy notice draft in this repository; each
+  product has its own notice. FR-10 now points to the Wander notice.
+- Advisor review: MINOR. Fixed: the access-log comment says the service never
+  reads client addresses; the deploy test no longer depends on alignment.
+- Validation: `wander fmt -check deploy/` and `wander job run -output` locally
+  (the installed wander predates dynamic host volumes, so the volume block was
+  only parsed). No cluster was contacted.
+
+## 2026-12-04 - Update check PRD complete in this repository
+
+- All 10 tasks done. PRD moved to prds/done/. The Wander agent side
+  (US-001 to US-004) is built in open-wander/wander.
