@@ -9,16 +9,16 @@ This repository holds:
   ([docs/product-file.md](docs/product-file.md))
 - the generator that builds one product file per product from published
   GitHub releases and security advisories (`cmd/generate`)
-- the update service that serves the product files and counts Wander
-  checks (`cmd/updates`)
-- a small Go client package that Open Wander products import (planned)
+- the update service that serves the product files and counts Wander and
+  Ramble checks (`cmd/updates`)
+- a small Go client package that Open Wander products import (`updatecheck`)
 
 ## Endpoints
 
 | Endpoint | Method | Purpose |
 |---|---|---|
 | `/v1/{product}/latest.json` | `GET`, `HEAD` | The product file. Counts nothing and reads no request data. |
-| `/v1/{product}/check` | `POST` | Answers with the product file and counts agents per product. Only Wander servers may send a `cluster_id`. `/v1/wander/check` is the same handler as `/v1/check`. |
+| `/v1/{product}/check` | `POST` | Answers with the product file and counts installations per product. A check without `instance_id` is answered and not counted. Only Wander servers may send a `cluster_id`. `/v1/wander/check` is the same handler as `/v1/check`. |
 | `/v1/check` | `POST` | The route that predates per-product checks: the same as `/v1/wander/check`. |
 
 Products: `wander`, `ramble`.
@@ -64,9 +64,14 @@ Build locally with `make image`.
 
 ## Status
 
-The schema, the generator and the update service are built. Deployment is the
-operator's step; see the [runbook](docs/runbook.md). The client package is not
-built yet. The design is in [prds/done/prd-update-check-v1.md](prds/done/prd-update-check-v1.md).
+The schema, the generator, the update service and the client package are
+built. Deployment is the operator's step; see the [runbook](docs/runbook.md).
+The design is in [prds/done/prd-update-check-v1.md](prds/done/prd-update-check-v1.md);
+counting Ramble installations is in [prds/active/prd-ramble-check.md](prds/active/prd-ramble-check.md).
+
+The client package sends a check with `Client.CheckProduct(ctx, product, body)`
+to `/v1/<product>/check`, or reads the file without counting with
+`Client.Latest`.
 
 ## Licence
 

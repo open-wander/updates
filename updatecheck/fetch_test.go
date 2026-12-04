@@ -72,6 +72,53 @@ func TestCheckPOST(t *testing.T) {
 	}
 }
 
+func TestCheckProductPOST(t *testing.T) {
+	body := `{"version":"0.6.2","role":"cli"}`
+	tests := []struct {
+		product, file, path string
+	}{
+		{"ramble", rambleFile, "/v1/ramble/check"},
+		{"wander", wanderFile, "/v1/wander/check"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.product, func(t *testing.T) {
+			c, got, _ := serve(t, 200, "application/json", tt.file)
+			f, err := c.CheckProduct(context.Background(), tt.product, []byte(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.Product != tt.product {
+				t.Errorf("product = %q", f.Product)
+			}
+			want := seen{"POST", tt.path, "Test/1.0", "application/json", body}
+			if *got != want {
+				t.Errorf("request = %+v, want %+v", *got, want)
+			}
+		})
+	}
+}
+
+func TestCheckProductRefusesUnknownProductWithoutRequest(t *testing.T) {
+	c, got, _ := serve(t, 200, "application/json", rambleFile)
+	for _, p := range []string{"", "other", "Ramble", "ramble/../wander", "../check"} {
+		if _, err := c.CheckProduct(context.Background(), p, []byte(`{}`)); err == nil {
+			t.Errorf("%q: no error", p)
+		} else if strings.Contains(err.Error(), p) && p != "" {
+			t.Errorf("%q: error echoes the product: %v", p, err)
+		}
+	}
+	if *got != (seen{}) {
+		t.Errorf("a request was sent: %+v", *got)
+	}
+}
+
+func TestCheckProductReplyMustMatchProduct(t *testing.T) {
+	c, _, _ := serve(t, 200, "application/json", wanderFile)
+	if _, err := c.CheckProduct(context.Background(), "ramble", []byte(`{}`)); err == nil {
+		t.Error("a wander file was accepted as the ramble reply")
+	}
+}
+
 func TestFetchErrors(t *testing.T) {
 	big := wanderFile + strings.Repeat(" ", productfile.MaxSize)
 	atLimit := wanderFile + strings.Repeat(" ", productfile.MaxSize-len(wanderFile))

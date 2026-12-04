@@ -240,3 +240,12 @@
 - PATTERN: [workflow] the two tasks ran at the same time in one checkout;
   each saw the other's half-done files. Run dependent tasks in separate
   workflow calls or confirm the script runs them in sequence.
+
+## 2026-12-04 - Task 5.4: client and docs
+
+- Done by the orchestrator directly (small): CheckProduct with tests written
+  first (request path and body, unknown product sends nothing and is not
+  echoed, reply must match the product). Check kept for /v1/check.
+- Runbook: back up before a version that changes the schema; rollback across
+  a schema change needs a restore, because an older version refuses a newer
+  schema.

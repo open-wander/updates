@@ -76,6 +76,14 @@ The job has one instance and the volume has one writer, so the old allocation
 stops before the new one starts. Expect a short outage. Agents stay silent on
 an error and check again the next day.
 
+A new version may upgrade the database schema when it starts. The upgrade
+runs in one transaction and keeps every row. An older version refuses to
+start on a newer schema, so a rollback across a schema change also needs the
+database restored from the backup taken before the upgrade. Take an online
+backup (see Backup) before running a version that changes the schema. The
+first such version is the one after 0.1.0, which adds the product column for
+Ramble counts.
+
 To roll back, run the job again with the previous digest-pinned reference.
 
 ## Backup
@@ -134,9 +142,11 @@ identifiers.
 ## Turning counting off
 
 Set `UPDATES_COUNTING=false` (`UPDATES_COUNTING = "false"` in the `env` block
-of the task) and run the job again. The database is never opened. `GET /v1/{product}/latest.json` and
-`POST /v1/check` still answer with the product file. `/metrics` lists the count
-families without samples, next to `updates_product_file_loaded`.
+of the task) and run the job again. The database is never opened.
+`GET /v1/{product}/latest.json`, `POST /v1/{product}/check` and
+`POST /v1/check` still answer with the product file. `/metrics` lists the
+count families for every product without samples, next to
+`updates_product_file_loaded`.
 
 ## Deleting all counting data
 
