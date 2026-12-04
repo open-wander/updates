@@ -94,3 +94,22 @@
   public; drop the token if it gets 403); cursor pagination on advisories;
   pushes made with GITHUB_TOKEN do not trigger ci.yml; GitHub disables
   scheduled workflows after 60 days without repository activity.
+
+## 2026-12-04 - Task 3.1: HTTP service
+
+- Files: internal/service/{source,store,server}.go and tests, testdata,
+  cmd/updates/main.go and test; Makefile `test` runs -race, `run` target;
+  ci.yml runs go test -race.
+- Advisor plan: PROCEED. No ETag and no ServeContent, because honouring
+  If-None-Match or Range means reading request headers. Fixed short error
+  bodies; a guard returns 404 for non-canonical paths so the mux never
+  redirects and echoes the path. Startup: 5 attempts, 1s doubling, 60s window.
+- Advisor review: MINOR. Fixed by the orchestrator: RequestURI added to the
+  source scan (RawPath left out: the outbound fetch URL uses it and the scan
+  has no type information); the startup backoff stub is restored after each
+  test. Open: an invalid UPDATES_RELOAD_INTERVAL exits 2 even when the flag is
+  given, and usage errors print no message; the 64-character version limit is
+  checked after a leading v is removed.
+- PATTERN: privacy - a go/parser source scan with negative snippets keeps
+  request-data reads out of the service; the outbound client uses
+  u.Hostname() because `.Host` is on the forbidden list.

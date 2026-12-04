@@ -1,12 +1,13 @@
 GOSEC_VERSION := v2.30.0
 
-.PHONY: build test lint check generate
+.PHONY: build test lint check generate run
 
 build:
 	go build ./...
 
+# -race needs cgo; the concurrent reload test is only meaningful with it.
 test:
-	go test ./...
+	go test -race ./...
 
 # gosec is run through go run so the version matches CI exactly.
 lint:
@@ -20,3 +21,7 @@ check: test lint
 # rate limit.
 generate:
 	go run ./cmd/generate
+
+# Serves the saved fixtures on :8080 for local poking. Not product data.
+run:
+	go run ./cmd/updates -source-dir internal/service/testdata
