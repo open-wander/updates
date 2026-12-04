@@ -11,3 +11,14 @@ built in open-wander/wander.
 ## Phase 3: Service — 4 tasks completed 2026-12-04 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 4: Deployment — 2 tasks completed 2026-12-04 (see [TASKS-archive.md](TASKS-archive.md))
+
+## Phase 5: Ramble counting
+
+PRD: [prd-ramble-check.md](backlog/prd-ramble-check.md). The Ramble side (section 5 of the PRD) is built in open-wander/ramble. FR-R3 (Ramble privacy notice) is the owner's.
+
+| # | Task | PRD | Status | Notes |
+|---|---|---|---|---|
+| 5.1 | Schema migration: `product` column on `seen`, `agents` and `daily_counts`, existing rows become `wander`; rollup, retention and queries per product; migration tested against a v0.1.0 database | [prd-ramble-check.md](backlog/prd-ramble-check.md) US-R2, FR-R1 | TODO | |
+| 5.2 | `POST /v1/{product}/check`: Ramble rules (role `server`/`cli`, no `cluster_id`), `/v1/wander/check` alias, `/v1/check` unchanged, per-product daily caps, source scan and log tests cover the route (needs 5.1) | [prd-ramble-check.md](backlog/prd-ramble-check.md) US-R1, FR-R2 | TODO | |
+| 5.3 | Metrics per product, existing Wander series unchanged; `docs/metrics.md` (needs 5.1) | [prd-ramble-check.md](backlog/prd-ramble-check.md) US-R3 | TODO | |
+| 5.4 | `updatecheck` sends a check for any product to `/v1/{product}/check`; README and runbook describe the endpoint (needs 5.2) | [prd-ramble-check.md](backlog/prd-ramble-check.md) US-R4, FR-R4 | TODO | |
