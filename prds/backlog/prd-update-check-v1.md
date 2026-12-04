@@ -1,6 +1,6 @@
 # PRD: Wander Update Check v1
 
-This PRD covers the Wander agent, the update service and the generator. The parts every product shares (the product file, the client rules and the components marker) are specified in [docs/product-file.md](../docs/product-file.md); other products such as Ramble need only that document.
+This PRD covers the Wander agent, the update service and the generator. The parts every product shares (the product file, the client rules and the components marker) are specified in [docs/product-file.md](../../docs/product-file.md); other products such as Ramble need only that document.
 
 ## 1. Introduction and Overview
 
