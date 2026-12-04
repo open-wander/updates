@@ -32,3 +32,27 @@
   values; decoder errors are replaced with a generic message.
 - PATTERN: tests - conformance rows where Go is stricter than the schema carry
   an explicit note, and every testdata file must appear in the table.
+
+## 2026-12-04 - Task 1.2: shared client package
+
+- Files: updatecheck/{fetch,evaluate,message,optout,schedule}.go and tests;
+  productfile ParseLenient and OptOutEnv; internal/semver (Parse, Compare with
+  SemVer 2.0.0 precedence, reusable by the generator).
+- Advisor plan: REVISE. Running versions are normalised (one leading v and
+  +build metadata removed) because Ramble's version comes from git describe;
+  ParseLenient lives in productfile so the rules stay in one place; an unknown
+  product reports Disabled true.
+- Advisor review: MINOR. Fixed by the orchestrator: the redirect test's two
+  cases were identical; the response body is now drained (bounded) before
+  close. Accepted: a duplicate member inside an advisory makes the whole file
+  fail to parse (json/v2 rejects it as syntax), which the client rules already
+  cover as "does not parse".
+- PRD fixed: US-001 said an invalid URL is logged without a link; the client
+  rules in docs/product-file.md ignore the file or drop the entry instead.
+- For consumers: Ramble's go directive (1.26.1) must move to 1.27 to import the
+  package. jsonschema (tests only) appears in consumers' go.sum but is not built.
+- No new dependencies. Jitter uses crypto/rand (no gosec G404, no #nosec).
+- PATTERN: http - copy the caller's http.Client and set Timeout and
+  CheckRedirect on the copy, so the guarantees hold whatever client is passed.
+- PATTERN: logging - return structured notices with ordered fields; each
+  product logs them with its own logger.
