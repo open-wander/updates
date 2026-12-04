@@ -93,7 +93,7 @@ func scanDirs(t *testing.T, dirs ...string) []string {
 }
 
 func TestSourceHasNoRequestDataAccess(t *testing.T) {
-	if found := scanDirs(t, ".", filepath.Join("..", "..", "cmd", "updates")); len(found) > 0 {
+	if found := scanDirs(t, ".", filepath.Join("..", "counts"), filepath.Join("..", "..", "cmd", "updates")); len(found) > 0 {
 		t.Fatalf("privacy violations:\n%s", strings.Join(found, "\n"))
 	}
 }

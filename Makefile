@@ -24,4 +24,4 @@ generate:
 
 # Serves the saved fixtures on :8080 for local poking. Not product data.
 run:
-	go run ./cmd/updates -source-dir internal/service/testdata
+	go run ./cmd/updates -source-dir internal/service/testdata -db $$(mktemp -d)/updates.db

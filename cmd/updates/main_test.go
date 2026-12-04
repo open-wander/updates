@@ -16,6 +16,17 @@ const fixtures = "../../internal/service/testdata"
 
 func noEnv(string) string { return "" }
 
+// dbEnv points the counter database at a fresh temporary file.
+func dbEnv(t *testing.T) func(string) string {
+	path := filepath.Join(t.TempDir(), "updates.db")
+	return func(k string) string {
+		if k == "UPDATES_DB" {
+			return path
+		}
+		return ""
+	}
+}
+
 func TestRunUsageErrors(t *testing.T) {
 	tests := []struct {
 		name string
@@ -41,7 +52,7 @@ func TestRunUsageErrors(t *testing.T) {
 func TestRunRefusesToStartWithoutProductFiles(t *testing.T) {
 	stubBackoff(t)
 	var out bytes.Buffer
-	code := run(t.Context(), []string{"-source-dir", t.TempDir()}, noEnv, &out, nil)
+	code := run(t.Context(), []string{"-source-dir", t.TempDir()}, dbEnv(t), &out, nil)
 	if code != 1 {
 		t.Fatalf("exit %d", code)
 	}
@@ -57,7 +68,7 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	done := make(chan int, 1)
 	var out bytes.Buffer
 	go func() {
-		done <- run(ctx, []string{"-listen", "127.0.0.1:0", "-source-dir", fixtures}, noEnv, &out, ready)
+		done <- run(ctx, []string{"-listen", "127.0.0.1:0", "-source-dir", fixtures}, dbEnv(t), &out, ready)
 	}()
 	var addr net.Addr
 	select {
@@ -79,6 +90,18 @@ func TestRunServesAndShutsDown(t *testing.T) {
 	cancel()
 	if code := <-done; code != 0 {
 		t.Errorf("exit %d", code)
+	}
+}
+
+func TestRunExitsWhenDatabaseCannotOpen(t *testing.T) {
+	var out bytes.Buffer
+	bad := filepath.Join(t.TempDir(), "missing", "updates.db")
+	code := run(t.Context(), []string{"-db", bad, "-source-dir", fixtures}, noEnv, &out, nil)
+	if code != 1 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(out.String(), "database open failed") || strings.Contains(out.String(), bad) {
+		t.Errorf("log: %s", out.String())
 	}
 }
 

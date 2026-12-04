@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/open-wander/updates/internal/counts"
 	"github.com/open-wander/updates/internal/service"
 )
 
@@ -23,6 +24,8 @@ const (
 	defaultListen   = ":8080"
 	defaultSource   = "https://raw.githubusercontent.com/open-wander/updates/main"
 	defaultInterval = 10 * time.Minute
+	defaultDB       = "/data/updates.db"
+	rollupInterval  = time.Hour
 
 	startupAttempts = 5
 	startupWindow   = 60 * time.Second
@@ -73,6 +76,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	source := fs.String("source", envOr(getenv, "UPDATES_SOURCE", defaultSource),
 		"https base URL or file:// directory holding v1/<product>/latest.json (UPDATES_SOURCE); "+
 			"the service refuses to start until every product file is available there")
+	dbPath := fs.String("db", envOr(getenv, "UPDATES_DB", defaultDB), "SQLite database for the check counts (UPDATES_DB); its directory must exist")
 	sourceDir := fs.String("source-dir", "", "local directory holding v1/<product>/latest.json; overrides -source")
 	fs.DurationVar(&interval, "reload-interval", interval, "how often to reload the product files (UPDATES_RELOAD_INTERVAL)")
 	if err := fs.Parse(args); err != nil || interval <= 0 {
@@ -85,6 +89,19 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		return 2
 	}
 	store := service.NewStore(src, logger)
+
+	db, err := counts.Open(ctx, *dbPath)
+	if err != nil {
+		// Open's error text is fixed and never carries the path or values.
+		logger.Error("database open failed")
+		return 1
+	}
+	// Deferred first so it runs last, after the rollup goroutine has stopped.
+	defer func() {
+		if err := db.Close(); err != nil {
+			logger.Error("database close failed")
+		}
+	}()
 
 	startCtx, cancel := context.WithTimeout(ctx, startupWindow)
 	err = store.Startup(startCtx, startupAttempts, startupBackoff)
@@ -100,7 +117,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		logger.Error("listen failed")
 		return 1
 	}
-	srv := service.NewHTTPServer(*listen, service.NewServer(store, service.NopCounter{}, logger).Handler())
+	srv := service.NewHTTPServer(*listen, service.NewServer(store, db, logger).Handler())
 	logger.Info("listening", "addr", ln.Addr().String())
 	if ready != nil {
 		ready <- ln.Addr()
@@ -109,6 +126,19 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	go store.Run(ctx, ticker.C)
+
+	rollCtx, stopRollup := context.WithCancel(ctx)
+	rollTicker := time.NewTicker(rollupInterval)
+	defer rollTicker.Stop()
+	rollDone := make(chan struct{})
+	go func() {
+		defer close(rollDone)
+		db.Run(rollCtx, rollTicker.C, time.Now, logger)
+	}()
+	defer func() {
+		stopRollup()
+		<-rollDone
+	}()
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()

@@ -129,3 +129,23 @@
   of a local helper.
 - Note: check.go has a local copy of productfile's null-rejecting token loop
   (about 15 lines) rather than new exported API on the contract package.
+
+## 2026-12-04 - Task 3.3: SQLite storage
+
+- Files: internal/counts/{counts,record,rollup,query}.go and tests;
+  cmd/updates opens the database (-db / UPDATES_DB, default /data/updates.db),
+  runs the rollup at start and hourly, closes last. Source scan now covers
+  internal/counts.
+- Dependencies: modernc.org/sqlite v1.64.0 (BSD-3-Clause, pure Go, so
+  CGO_ENABLED=0 builds) and transitive modernc.org/libc, mathutil, memory,
+  google/uuid, remyoudompheng/bigfft, golang.org/x/sys (BSD-3-Clause),
+  dustin/go-humanize, mattn/go-isatty, ncruces/go-strftime (MIT). Reviewer
+  checked each LICENSE in the module cache.
+- Schema additions to section 6.3 (PRD updated): agents keeps last-seen
+  version/os/arch/role and clusters last-seen version, so 30-day activity can
+  be split by version; daily_counts has new_agents. No table holds both IDs;
+  a schema test enforces it.
+- Rollup upserts additively; a check stamped for a day that lands after that
+  day's rollup is added (a tiny double-count window, accepted and tested).
+- Advisor review: MINOR. Fixed: the active-window wording (31 calendar days
+  including today). Open: counts.ErrorClass duplicates service.countErrorClass.
