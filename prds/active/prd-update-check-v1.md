@@ -212,9 +212,9 @@ Other methods get `405`, other paths `404`.
 ### 6.3 Storage and retention
 
 - `seen (day, instance_id, version, os, arch, role)`: one row per distinct combination per UTC day. The hourly rollup counts each completed day into `daily_counts` and deletes that day's rows in the same transaction, so these rows live at most about 48 hours.
-- `agents (instance_id, first_seen_day, last_seen_day)`: used for new and 30-day active counts. A row is deleted 30 days after its `last_seen_day`.
-- `clusters_seen (day, cluster_id, version)` and `clusters (cluster_id, first_seen_day, last_seen_day)`: the same rollup and deletion rules as `seen` and `agents`.
-- `daily_counts (day, version, os, arch, role, agents)` and `cluster_daily_counts (day, version, clusters, new_clusters)`: no IDs, kept 13 months.
+- `agents (instance_id, first_seen_day, last_seen_day, version, os, arch, role)`, the last four from the latest check, so 30-day activity can be split by version without counting an agent once per day: used for new and 30-day active counts. A row is deleted 30 days after its `last_seen_day`.
+- `clusters_seen (day, cluster_id, version)` and `clusters (cluster_id, first_seen_day, last_seen_day, version)`: the same rollup and deletion rules as `seen` and `agents`.
+- `daily_counts (day, version, os, arch, role, agents, new_agents)` and `cluster_daily_counts (day, version, clusters, new_clusters)`: no IDs, kept 13 months.
 - The service never stores which agent IDs belong to which cluster ID.
 - Days are UTC. No timestamp finer than the day is stored.
 - An agent that upgrades during a day is counted once under each version.

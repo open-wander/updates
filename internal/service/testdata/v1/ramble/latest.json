@@ -1,0 +1,1 @@
+{"product":"ramble","latest":"0.6.2","release_notes_url":"https://github.com/open-wander/wander/releases/tag/wander-v0.1.5","advisories":[{"id":"GHSA-4gq7-wp5h-hv75","introduced":"0.1.0","fixed":"0.1.4","severity":"high","components":["cli"],"url":"https://github.com/open-wander/wander/security/advisories/GHSA-4gq7-wp5h-hv75"}]}

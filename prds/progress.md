@@ -94,3 +94,58 @@
   public; drop the token if it gets 403); cursor pagination on advisories;
   pushes made with GITHUB_TOKEN do not trigger ci.yml; GitHub disables
   scheduled workflows after 60 days without repository activity.
+
+## 2026-12-04 - Task 3.1: HTTP service
+
+- Files: internal/service/{source,store,server}.go and tests, testdata,
+  cmd/updates/main.go and test; Makefile `test` runs -race, `run` target;
+  ci.yml runs go test -race.
+- Advisor plan: PROCEED. No ETag and no ServeContent, because honouring
+  If-None-Match or Range means reading request headers. Fixed short error
+  bodies; a guard returns 404 for non-canonical paths so the mux never
+  redirects and echoes the path. Startup: 5 attempts, 1s doubling, 60s window.
+- Advisor review: MINOR. Fixed by the orchestrator: RequestURI added to the
+  source scan (RawPath left out: the outbound fetch URL uses it and the scan
+  has no type information); the startup backoff stub is restored after each
+  test. Open: an invalid UPDATES_RELOAD_INTERVAL exits 2 even when the flag is
+  given, and usage errors print no message; the 64-character version limit is
+  checked after a leading v is removed.
+- PATTERN: privacy - a go/parser source scan with negative snippets keeps
+  request-data reads out of the service; the outbound client uses
+  u.Hostname() because `.Host` is on the forbidden list.
+
+## 2026-12-04 - Task 3.2: POST /v1/check
+
+- Files: internal/service/{check,counter,caps}.go and tests; server.go shares
+  writeEntry so POST and GET bytes match (POST is no-store); NewServer takes a
+  Counter; cmd/updates wires NopCounter until SQLite lands.
+- Decisions: a request with neither ID is answered but not counted and uses no
+  cap budget; cluster_id without instance_id is counted in the cluster tables
+  only (US-003 drops both together, so compliant agents never send that);
+  cap budget is reserved at admit and not refunded on a Record error.
+  countErrorClass never calls err.Error(), so a store error cannot leak values.
+- Advisor review: MINOR, fixed by the orchestrator: exact fixed bodies asserted
+  for each invalid case, invalid checks must log nothing, bytes.Equal in place
+  of a local helper.
+- Note: check.go has a local copy of productfile's null-rejecting token loop
+  (about 15 lines) rather than new exported API on the contract package.
+
+## 2026-12-04 - Task 3.3: SQLite storage
+
+- Files: internal/counts/{counts,record,rollup,query}.go and tests;
+  cmd/updates opens the database (-db / UPDATES_DB, default /data/updates.db),
+  runs the rollup at start and hourly, closes last. Source scan now covers
+  internal/counts.
+- Dependencies: modernc.org/sqlite v1.64.0 (BSD-3-Clause, pure Go, so
+  CGO_ENABLED=0 builds) and transitive modernc.org/libc, mathutil, memory,
+  google/uuid, remyoudompheng/bigfft, golang.org/x/sys (BSD-3-Clause),
+  dustin/go-humanize, mattn/go-isatty, ncruces/go-strftime (MIT). Reviewer
+  checked each LICENSE in the module cache.
+- Schema additions to section 6.3 (PRD updated): agents keeps last-seen
+  version/os/arch/role and clusters last-seen version, so 30-day activity can
+  be split by version; daily_counts has new_agents. No table holds both IDs;
+  a schema test enforces it.
+- Rollup upserts additively; a check stamped for a day that lands after that
+  day's rollup is added (a tiny double-count window, accepted and tested).
+- Advisor review: MINOR. Fixed: the active-window wording (31 calendar days
+  including today). Open: counts.ErrorClass duplicates service.countErrorClass.
