@@ -25,7 +25,7 @@ Products: `wander`, `ramble`.
 ## Status
 
 The schema is settled. The generator, the service and the client package are
-not built yet. The design is in [prds/prd-update-check-v1.md](prds/prd-update-check-v1.md).
+not built yet. The design is in [prds/active/prd-update-check-v1.md](prds/active/prd-update-check-v1.md).
 
 ## Licence
 

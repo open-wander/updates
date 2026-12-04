@@ -1,6 +1,6 @@
 # PRD: Wander Update Check v1
 
-This PRD covers the Wander agent, the update service and the generator. The parts every product shares (the product file, the client rules and the components marker) are specified in [docs/product-file.md](../docs/product-file.md); other products such as Ramble need only that document.
+This PRD covers the Wander agent, the update service and the generator. The parts every product shares (the product file, the client rules and the components marker) are specified in [docs/product-file.md](../../docs/product-file.md); other products such as Ramble need only that document.
 
 ## 1. Introduction and Overview
 
@@ -55,7 +55,7 @@ The agent side lives in this repository and imports the shared client package fr
 - [ ] The outbound client uses a 10-second timeout, follows no redirects and reads at most 16 KiB of response.
 - [ ] When `latest` is newer than the running version, the agent logs one line: running version, latest version and release notes URL.
 - [ ] When the running version is in the affected range of any advisory in the reply (by the matching rule in `docs/product-file.md`, which also covers an advisory with no fixed release yet), the agent logs one warn line per advisory: its ID, the fixed version and its URL. A version two or more releases behind still matches every advisory it is affected by.
-- [ ] Every URL in the reply must be `https` on `github.com/open-wander`, as in `docs/product-file.md`. Otherwise the agent logs the versions without a link.
+- [ ] Every URL in the reply must be `https` on `github.com/open-wander`, as in `docs/product-file.md`. A reply whose `release_notes_url` fails this is ignored as a whole; an advisory entry whose `url` fails it is dropped, as for any entry that does not validate.
 - [ ] A failed check is logged once at debug level and never affects startup, leadership, scheduling or the API.
 - [ ] The agent never downloads, installs or runs anything.
 - [ ] Version comparison uses the semantic-version library already in the repository.
@@ -120,7 +120,8 @@ The agent side lives in this repository and imports the shared client package fr
 - [ ] `POST /v1/check` accepts only `application/json`, at most 1 KiB, with exactly the fields in section 6.1. `version` must be strict semantic versioning (a leading `v` is accepted and removed, at most 64 characters). `os`, `arch` and `role` must be in the allowlists in 6.1. `instance_id`, when present, must be 32 hex characters. Anything else gets `400` and is not counted.
 - [ ] A valid check gets `200` with the body in section 6.1. If counting fails, the check still gets `200` and one log line without request data.
 - [ ] The service never reads the connecting address or any request header except `Content-Type` and `Content-Length`. The standard library error log is discarded. A source-scanning test fails if this changes.
-- [ ] Access logging is off for this host at the reverse proxy. Per-client rate limiting happens at the proxy.
+- [ ] Access logging is off for this host at the reverse proxy (`traefik.http.routers.<name>.observability.accessLogs=false`). Per-client rate limiting happens at the proxy, in memory, and is not recorded.
+- [ ] The service's own output is collected as operational logs like any job's. It never logs an IP address, a request header, an instance ID or a cluster ID. A test checks the log output of valid and invalid checks for submitted values.
 - [ ] The service caps writes per UTC day in memory: at most 256 distinct versions and 1,000,000 counted requests. Over a cap, the check still gets `200`, is not counted, and causes one log line per day per cap.
 - [ ] The reply to `POST /v1/check` is the `wander` product file (section 6.4). The service loads every product file at startup and reloads them every 10 minutes from the generator's output. A file that fails to parse or validate is ignored and the last good copy is kept; the service refuses to start until it has one good copy of each configured product.
 - [ ] `GET /v1/<product>/latest.json` serves the product file as it is, counts nothing, and reads no request data. An unknown product gets `404`.
@@ -163,7 +164,7 @@ The agent side lives in this repository and imports the shared client package fr
 - **FR-8:** The service must cap counted writes per UTC day.
 - **FR-9:** Per-ID rows must be deleted on the schedule in section 6.3.
 - **FR-10:** A privacy notice must be published on `openwander.org` before the release that ships v1. It names the Open Wander project as controller, the purpose, the lawful basis (legitimate interest, GDPR Art. 6(1)(f), with a short balancing statement), every field, retention, the controls, the right to object and a contact address.
-- **FR-11:** The documentation must state that the connecting address reaches the reverse proxy as with any HTTPS request, is not logged there, and is never seen or stored by the service.
+- **FR-11:** The documentation must state that the connecting address reaches the reverse proxy as with any HTTPS request, is not logged there, and is never seen or stored by the service. Suggested wording: "The reverse proxy in front of the service keeps no access log for it. Like any HTTPS server, it sees the connecting IP address while handling the request, but does not record it." "The service's operational logs contain no IP addresses, request headers or instance identifiers." "Rate limiting is applied per IP address in memory and is not recorded." Public text never names or describes the log store, its location or a retention period for operational logs; a retention figure, if needed, comes from the maintainer.
 - **FR-12:** Product files must be generated only from published GitHub releases and published security advisories of that product's repository. They are never edited by hand.
 - **FR-13:** The product file schema, the advisory matching rule and the log message names in section 6.4 are shared by every product that uses the service.
 
