@@ -72,6 +72,7 @@ func (s *Server) count(r *http.Request, c Check) {
 	}
 	// One clock read: the caps and Check.Day must agree on the day.
 	c.Day = s.now().UTC().Format(time.DateOnly)
+	c.Product = "wander"
 	ok, hit, first := s.caps.admit(c.Day, c.Version)
 	if !ok {
 		if first {

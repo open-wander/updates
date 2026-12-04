@@ -49,7 +49,18 @@ func columnsByTable(t *testing.T, d *DB) map[string][]string {
 }
 
 func TestSchemaHoldsNoLinkOrFineGrainedData(t *testing.T) {
-	d, _ := openTemp(t)
+	t.Run("fresh", func(t *testing.T) {
+		d, _ := openTemp(t)
+		checkSchema(t, d)
+	})
+	t.Run("upgraded", func(t *testing.T) {
+		d := openV010(t)
+		checkSchema(t, d)
+	})
+}
+
+func checkSchema(t *testing.T, d *DB) {
+	t.Helper()
 	schema := columnsByTable(t, d)
 	for _, want := range []string{"seen", "agents", "clusters_seen", "clusters", "daily_counts", "cluster_daily_counts", "schema_version"} {
 		if _, ok := schema[want]; !ok {

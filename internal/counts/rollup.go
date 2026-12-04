@@ -86,14 +86,14 @@ func (d *DB) rollupDay(ctx context.Context, day string) error {
 	defer func() { _ = tx.Rollback() }()
 	// The joins stay within the agent tables and within the cluster tables.
 	stmts := []string{`
-INSERT INTO daily_counts (day, version, os, arch, role, agents, new_agents)
-SELECT s.day, s.version, s.os, s.arch, s.role,
+INSERT INTO daily_counts (day, product, version, os, arch, role, agents, new_agents)
+SELECT s.day, s.product, s.version, s.os, s.arch, s.role,
 	COUNT(DISTINCT s.instance_id),
 	COUNT(DISTINCT CASE WHEN a.first_seen_day = s.day THEN s.instance_id END)
-FROM seen s LEFT JOIN agents a ON a.instance_id = s.instance_id
+FROM seen s LEFT JOIN agents a ON a.product = s.product AND a.instance_id = s.instance_id
 WHERE s.day = ?
-GROUP BY s.day, s.version, s.os, s.arch, s.role
-ON CONFLICT (day, version, os, arch, role) DO UPDATE SET
+GROUP BY s.day, s.product, s.version, s.os, s.arch, s.role
+ON CONFLICT (day, product, version, os, arch, role) DO UPDATE SET
 	agents = agents + excluded.agents,
 	new_agents = new_agents + excluded.new_agents`, `
 INSERT INTO cluster_daily_counts (day, version, clusters, new_clusters)

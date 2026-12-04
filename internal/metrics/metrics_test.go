@@ -71,7 +71,7 @@ func openDB(t *testing.T) *counts.DB {
 }
 
 func check(day, id, cluster, version, role string) service.Check {
-	return service.Check{Day: day, Version: version, OS: "linux", Arch: "amd64", Role: role, InstanceID: id, ClusterID: cluster}
+	return service.Check{Day: day, Product: "wander", Version: version, OS: "linux", Arch: "amd64", Role: role, InstanceID: id, ClusterID: cluster}
 }
 
 const golden = `# HELP updates_agents_seen_yesterday Agents seen on the last completed UTC day.
@@ -244,13 +244,13 @@ func (f failingCounts) fail(name string) error {
 	}
 	return nil
 }
-func (f failingCounts) AgentsOnDay(context.Context, string) ([]counts.AgentCount, error) {
+func (f failingCounts) AgentsOnDay(context.Context, string, string) ([]counts.AgentCount, error) {
 	return nil, f.fail("agentsDay")
 }
 func (f failingCounts) ClustersOnDay(context.Context, string) ([]counts.ClusterCount, error) {
 	return nil, f.fail("clustersDay")
 }
-func (f failingCounts) ActiveAgents(context.Context, time.Time) ([]counts.AgentCount, error) {
+func (f failingCounts) ActiveAgents(context.Context, string, time.Time) ([]counts.AgentCount, error) {
 	return nil, f.fail("activeAgents")
 }
 func (f failingCounts) ActiveClusters(context.Context, time.Time) ([]counts.ClusterCount, error) {
@@ -282,7 +282,7 @@ type recordingCounts struct {
 	day string
 }
 
-func (r *recordingCounts) AgentsOnDay(_ context.Context, day string) ([]counts.AgentCount, error) {
+func (r *recordingCounts) AgentsOnDay(_ context.Context, _, day string) ([]counts.AgentCount, error) {
 	r.day = day
 	return nil, nil
 }

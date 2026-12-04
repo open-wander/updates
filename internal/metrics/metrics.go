@@ -20,9 +20,9 @@ import (
 
 // Counts is the read side of the counts database.
 type Counts interface {
-	AgentsOnDay(context.Context, string) ([]counts.AgentCount, error)
+	AgentsOnDay(context.Context, string, string) ([]counts.AgentCount, error)
 	ClustersOnDay(context.Context, string) ([]counts.ClusterCount, error)
-	ActiveAgents(context.Context, time.Time) ([]counts.AgentCount, error)
+	ActiveAgents(context.Context, string, time.Time) ([]counts.AgentCount, error)
 	ActiveClusters(context.Context, time.Time) ([]counts.ClusterCount, error)
 }
 
@@ -31,13 +31,15 @@ type Counts interface {
 // next to updates_product_file_loaded.
 type NoCounts struct{}
 
-func (NoCounts) AgentsOnDay(context.Context, string) ([]counts.AgentCount, error) { return nil, nil }
+func (NoCounts) AgentsOnDay(context.Context, string, string) ([]counts.AgentCount, error) {
+	return nil, nil
+}
 
 func (NoCounts) ClustersOnDay(context.Context, string) ([]counts.ClusterCount, error) {
 	return nil, nil
 }
 
-func (NoCounts) ActiveAgents(context.Context, time.Time) ([]counts.AgentCount, error) {
+func (NoCounts) ActiveAgents(context.Context, string, time.Time) ([]counts.AgentCount, error) {
 	return nil, nil
 }
 
@@ -93,7 +95,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h *handler) render(ctx context.Context) ([]byte, error) {
 	now := h.now().UTC()
 	yesterday := now.AddDate(0, 0, -1).Format(time.DateOnly)
-	agentsDay, err := h.counts.AgentsOnDay(ctx, yesterday)
+	agentsDay, err := h.counts.AgentsOnDay(ctx, "wander", yesterday)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +103,7 @@ func (h *handler) render(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	agentsActive, err := h.counts.ActiveAgents(ctx, now)
+	agentsActive, err := h.counts.ActiveAgents(ctx, "wander", now)
 	if err != nil {
 		return nil, err
 	}

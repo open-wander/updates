@@ -19,6 +19,11 @@
 // 30-day rule. No table holds both an instance_id and a cluster_id, so an
 // agent can never be tied to a cluster.
 //
+// Product separates installations: every agent table carries it and an
+// instance_id is only unique within one product, so the same value under two
+// products is two agents. The cluster tables are Wander only. No table links
+// products to each other or to clusters.
+//
 // Active means last seen on or after the day 30 days before today (31
 // calendar days including today), the same boundary the retention delete
 // uses. An agent that comes back after
@@ -121,6 +126,54 @@ var migrations = []string{
 		new_clusters INTEGER NOT NULL,
 		PRIMARY KEY (day, version)
 	) STRICT;`,
+	// Adds product to the agent tables. SQLite cannot alter keys, so each table
+	// is rebuilt. Existing rows predate Ramble and become wander. There is no
+	// default, so a missing product fails loudly, and no CHECK, so a new
+	// product needs no rebuild; Record validates it.
+	`CREATE TABLE seen_new (
+		day TEXT NOT NULL,
+		product TEXT NOT NULL,
+		instance_id TEXT NOT NULL,
+		version TEXT NOT NULL,
+		os TEXT NOT NULL,
+		arch TEXT NOT NULL,
+		role TEXT NOT NULL,
+		UNIQUE (day, product, instance_id, version, os, arch, role)
+	) STRICT;
+	INSERT INTO seen_new (day, product, instance_id, version, os, arch, role)
+		SELECT day, 'wander', instance_id, version, os, arch, role FROM seen;
+	DROP TABLE seen;
+	ALTER TABLE seen_new RENAME TO seen;
+	CREATE TABLE agents_new (
+		product TEXT NOT NULL,
+		instance_id TEXT NOT NULL,
+		first_seen_day TEXT NOT NULL,
+		last_seen_day TEXT NOT NULL,
+		version TEXT NOT NULL,
+		os TEXT NOT NULL,
+		arch TEXT NOT NULL,
+		role TEXT NOT NULL,
+		PRIMARY KEY (product, instance_id)
+	) STRICT;
+	INSERT INTO agents_new (product, instance_id, first_seen_day, last_seen_day, version, os, arch, role)
+		SELECT 'wander', instance_id, first_seen_day, last_seen_day, version, os, arch, role FROM agents;
+	DROP TABLE agents;
+	ALTER TABLE agents_new RENAME TO agents;
+	CREATE TABLE daily_counts_new (
+		day TEXT NOT NULL,
+		product TEXT NOT NULL,
+		version TEXT NOT NULL,
+		os TEXT NOT NULL,
+		arch TEXT NOT NULL,
+		role TEXT NOT NULL,
+		agents INTEGER NOT NULL,
+		new_agents INTEGER NOT NULL,
+		PRIMARY KEY (day, product, version, os, arch, role)
+	) STRICT;
+	INSERT INTO daily_counts_new (day, product, version, os, arch, role, agents, new_agents)
+		SELECT day, 'wander', version, os, arch, role, agents, new_agents FROM daily_counts;
+	DROP TABLE daily_counts;
+	ALTER TABLE daily_counts_new RENAME TO daily_counts;`,
 }
 
 // Open creates or migrates the database at path. The directory must already

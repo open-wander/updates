@@ -18,12 +18,12 @@ type ClusterCount struct {
 	NewClusters int64
 }
 
-// AgentsOnDay returns the rolled-up agent counts for a past UTC day
+// AgentsOnDay returns one product's rolled-up agent counts for a past UTC day
 // (YYYY-MM-DD), sorted by version, OS, architecture and role.
-func (d *DB) AgentsOnDay(ctx context.Context, day string) ([]AgentCount, error) {
+func (d *DB) AgentsOnDay(ctx context.Context, product, day string) ([]AgentCount, error) {
 	rows, err := d.sql.QueryContext(ctx, `
 SELECT version, os, arch, role, agents, new_agents FROM daily_counts
-WHERE day = ? ORDER BY version, os, arch, role`, day)
+WHERE product = ? AND day = ? ORDER BY version, os, arch, role`, product, day)
 	return scanAgents(rows, err, true)
 }
 
@@ -35,14 +35,14 @@ WHERE day = ? ORDER BY version`, day)
 	return scanClusters(rows, err, true)
 }
 
-// ActiveAgents counts distinct agents last seen on or after the day 30 days
+// ActiveAgents counts one product's distinct agents last seen on or after the day 30 days
 // before today, split by their latest version, OS, architecture and role.
 // NewAgents is not filled.
-func (d *DB) ActiveAgents(ctx context.Context, now time.Time) ([]AgentCount, error) {
+func (d *DB) ActiveAgents(ctx context.Context, product string, now time.Time) ([]AgentCount, error) {
 	rows, err := d.sql.QueryContext(ctx, `
 SELECT version, os, arch, role, COUNT(*) FROM agents
-WHERE last_seen_day >= ?
-GROUP BY version, os, arch, role ORDER BY version, os, arch, role`, cutoffsAt(now).activity)
+WHERE product = ? AND last_seen_day >= ?
+GROUP BY version, os, arch, role ORDER BY version, os, arch, role`, product, cutoffsAt(now).activity)
 	return scanAgents(rows, err, false)
 }
 

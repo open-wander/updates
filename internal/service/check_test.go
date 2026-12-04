@@ -22,21 +22,21 @@ func TestCheckValid(t *testing.T) {
 		want []Check // empty means answered but not counted
 	}{
 		{"server with both ids", `{"version":"1.2.3","os":"linux","arch":"amd64","role":"server","instance_id":"` + idA + `","cluster_id":"` + idB + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3", OS: "linux", Arch: "amd64", Role: "server", InstanceID: idA, ClusterID: idB}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3", OS: "linux", Arch: "amd64", Role: "server", InstanceID: idA, ClusterID: idB}}},
 		{"server with instance only", `{"version":"1.2.3","os":"darwin","arch":"arm64","role":"server","instance_id":"` + idA + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3", OS: "darwin", Arch: "arm64", Role: "server", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3", OS: "darwin", Arch: "arm64", Role: "server", InstanceID: idA}}},
 		{"server with cluster only", `{"version":"1.2.3","os":"linux","arch":"amd64","role":"server","cluster_id":"` + idB + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3", OS: "linux", Arch: "amd64", Role: "server", ClusterID: idB}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3", OS: "linux", Arch: "amd64", Role: "server", ClusterID: idB}}},
 		{"server without ids is not counted", `{"version":"1.2.3","os":"linux","arch":"amd64","role":"server"}`, nil},
 		{"client with instance", `{"version":"1.2.3","os":"windows","arch":"arm","role":"client","instance_id":"` + idA + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3", OS: "windows", Arch: "arm", Role: "client", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3", OS: "windows", Arch: "arm", Role: "client", InstanceID: idA}}},
 		{"client without ids is not counted", `{"version":"1.2.3","os":"freebsd","arch":"other","role":"client"}`, nil},
 		{"leading v removed", `{"version":"v1.2.3-rc.1","os":"other","arch":"amd64","role":"client","instance_id":"` + idA + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3-rc.1", OS: "other", Arch: "amd64", Role: "client", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3-rc.1", OS: "other", Arch: "amd64", Role: "client", InstanceID: idA}}},
 		{"member order is free", `{"role":"client","arch":"amd64","os":"linux","instance_id":"` + idA + `","version":"0.0.1"}`,
-			[]Check{{Day: "2026-03-04", Version: "0.0.1", OS: "linux", Arch: "amd64", Role: "client", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "0.0.1", OS: "linux", Arch: "amd64", Role: "client", InstanceID: idA}}},
 		{"64 character version", `{"version":"1.0.0-` + strings.Repeat("a", 58) + `","os":"linux","arch":"amd64","role":"client","instance_id":"` + idA + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.0.0-" + strings.Repeat("a", 58), OS: "linux", Arch: "amd64", Role: "client", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.0.0-" + strings.Repeat("a", 58), OS: "linux", Arch: "amd64", Role: "client", InstanceID: idA}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
