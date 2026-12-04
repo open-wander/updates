@@ -108,3 +108,56 @@ func TestRestartKeepsData(t *testing.T) {
 		t.Error("data lost across reopen")
 	}
 }
+
+// The service restarts on every deploy, so rows recorded before a restart
+// must still be rolled up afterwards, and an agent seen before the restart
+// must not count as new again.
+func TestRollupAcrossRestart(t *testing.T) {
+	d, path := openTemp(t)
+	mustRecord(t, d, chk("2026-05-01", "a", "X", "1.0.0"))
+	mustRecord(t, d, chk("2026-05-01", "b", "X", "1.0.0"))
+	if err := d.Rollup(t.Context(), at("2026-05-02 00:30:00")); err != nil {
+		t.Fatal(err)
+	}
+	mustRecord(t, d, chk("2026-05-02", "a", "X", "1.0.0")) // returning
+	mustRecord(t, d, chk("2026-05-02", "c", "Y", "1.0.0")) // new before the restart
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	d2, err := Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d2.Close()
+	mustRecord(t, d2, chk("2026-05-02", "d", "Y", "1.0.0")) // new after the restart
+	mustRecord(t, d2, chk("2026-05-02", "b", "X", "1.0.0")) // returning, after the restart
+	if err := d2.Rollup(t.Context(), at("2026-05-03 00:30:00")); err != nil {
+		t.Fatal(err)
+	}
+
+	day1, err := d2.AgentsOnDay(t.Context(), "2026-05-01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []AgentCount{{"1.0.0", "linux", "amd64", "server", 2, 2}}; !equal(day1, want) {
+		t.Errorf("day 1 agents after restart: %+v, want %+v", day1, want)
+	}
+	day2, err := d2.AgentsOnDay(t.Context(), "2026-05-02")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []AgentCount{{"1.0.0", "linux", "amd64", "server", 4, 2}}; !equal(day2, want) {
+		t.Errorf("day 2 agents: %+v, want %+v", day2, want)
+	}
+	clusters, err := d2.ClustersOnDay(t.Context(), "2026-05-02")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []ClusterCount{{"1.0.0", 2, 1}}; !equal(clusters, want) {
+		t.Errorf("day 2 clusters: %+v, want %+v", clusters, want)
+	}
+	if n := count(t, d2, `SELECT COUNT(*) FROM seen`) + count(t, d2, `SELECT COUNT(*) FROM clusters_seen`); n != 0 {
+		t.Errorf("%d source rows remain after the rollup", n)
+	}
+}
