@@ -32,10 +32,34 @@ A product whose releases or advisories cannot be fetched or built keeps its
 last good file. The workflow still commits the products that did succeed and
 then fails, so one broken advisory does not freeze the others.
 
+## Container image
+
+The release workflow publishes `ghcr.io/open-wander/updates` for `linux/amd64`
+and `linux/arm64` on every `v*` tag, after `make check` passes. The image is
+tagged `<version>` (the tag without the `v`) and `latest`. A prerelease tag
+such as `v0.2.0-rc.1` does not move `latest`. The digest of the pushed image
+is printed in the job summary of the release run, and deployments pin it by
+digest.
+
+The image holds the `updates` binary only and runs as UID 65532. It works with
+a read-only root filesystem; `/data` is the only writable path and holds the
+SQLite database. `updates -version` prints the version stamped at build time.
+
+`UPDATES_COUNTING=false` (or `-counting=false`) turns counting off: the
+database is never opened, `/v1/check` still answers with the Wander product
+file, and `/metrics` lists the count families without samples next to
+`updates_product_file_loaded`.
+
+The metrics listener defaults to `127.0.0.1:9090`, so a container must set
+`UPDATES_METRICS_LISTEN` (for example `0.0.0.0:9090`, on an internal network
+only) before anything can scrape it.
+
+Build locally with `make image`.
+
 ## Status
 
-The schema and the generator are built. The service and the client package are
-not built yet. The design is in [prds/active/prd-update-check-v1.md](prds/active/prd-update-check-v1.md).
+The schema, the generator and the update service are built. The client package
+is not built yet. The design is in [prds/active/prd-update-check-v1.md](prds/active/prd-update-check-v1.md).
 
 ## Licence
 

@@ -26,6 +26,25 @@ type Counts interface {
 	ActiveClusters(context.Context, time.Time) ([]counts.ClusterCount, error)
 }
 
+// NoCounts is a Counts with no data, for a service run with counting off. The
+// handler then serves every family with no samples (the _all totals read 0)
+// next to updates_product_file_loaded.
+type NoCounts struct{}
+
+func (NoCounts) AgentsOnDay(context.Context, string) ([]counts.AgentCount, error) { return nil, nil }
+
+func (NoCounts) ClustersOnDay(context.Context, string) ([]counts.ClusterCount, error) {
+	return nil, nil
+}
+
+func (NoCounts) ActiveAgents(context.Context, time.Time) ([]counts.AgentCount, error) {
+	return nil, nil
+}
+
+func (NoCounts) ActiveClusters(context.Context, time.Time) ([]counts.ClusterCount, error) {
+	return nil, nil
+}
+
 const contentType = "text/plain; version=0.0.4; charset=utf-8"
 
 // labelEscaper handles all three characters in one pass, so a backslash that

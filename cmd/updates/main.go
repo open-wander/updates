@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -33,6 +34,9 @@ const (
 	startupWindow   = 60 * time.Second
 	shutdownTimeout = 10 * time.Second
 )
+
+// version is stamped at build time with -ldflags "-X main.version=...".
+var version = "dev"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -70,11 +74,6 @@ type Addrs struct{ Public, Metrics net.Addr }
 func run(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, ready chan<- Addrs) int {
 	logger := slog.New(slog.NewJSONHandler(stdout, nil))
 
-	interval, err := time.ParseDuration(envOr(getenv, "UPDATES_RELOAD_INTERVAL", defaultInterval.String()))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "invalid UPDATES_RELOAD_INTERVAL")
-		return 2
-	}
 	fs := flag.NewFlagSet("updates", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	listen := fs.String("listen", envOr(getenv, "UPDATES_LISTEN", defaultListen), "listen address (UPDATES_LISTEN)")
@@ -83,10 +82,43 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 			"the service refuses to start until every product file is available there")
 	metricsListen := fs.String("metrics-listen", envOr(getenv, "UPDATES_METRICS_LISTEN", defaultMetrics),
 		"internal metrics listen address (UPDATES_METRICS_LISTEN); never route it publicly")
-	dbPath := fs.String("db", envOr(getenv, "UPDATES_DB", defaultDB), "SQLite database for the check counts (UPDATES_DB); its directory must exist")
+	dbPath := fs.String("db", envOr(getenv, "UPDATES_DB", defaultDB),
+		"SQLite database for the check counts (UPDATES_DB); its directory must exist; ignored when counting is off")
+	counting := fs.Bool("counting", true,
+		"count checks (UPDATES_COUNTING); when false the database is never opened and the metrics listener "+
+			"serves the count families without samples, plus updates_product_file_loaded")
+	showVersion := fs.Bool("version", false, "print the version and exit")
 	sourceDir := fs.String("source-dir", "", "local directory holding v1/<product>/latest.json; overrides -source")
+	interval := defaultInterval
 	fs.DurationVar(&interval, "reload-interval", interval, "how often to reload the product files (UPDATES_RELOAD_INTERVAL)")
-	if err := fs.Parse(args); err != nil || interval <= 0 {
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	// -version comes first so it never depends on the environment.
+	if *showVersion {
+		fmt.Fprintln(stdout, version)
+		return 0
+	}
+	// An explicit flag wins over the environment.
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	if v := getenv("UPDATES_RELOAD_INTERVAL"); v != "" && !set["reload-interval"] {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "invalid UPDATES_RELOAD_INTERVAL")
+			return 2
+		}
+		interval = d
+	}
+	if v := getenv("UPDATES_COUNTING"); v != "" && !set["counting"] {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "invalid UPDATES_COUNTING")
+			return 2
+		}
+		*counting = b
+	}
+	if interval <= 0 {
 		return 2
 	}
 	// One shared address would put /metrics on the public port. Port 0 asks
@@ -103,18 +135,29 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	}
 	store := service.NewStore(src, logger)
 
-	db, err := counts.Open(ctx, *dbPath)
-	if err != nil {
-		// Open's error text is fixed and never carries the path or values.
-		logger.Error("database open failed")
-		return 1
-	}
-	// Deferred first so it runs last, after the rollup goroutine has stopped.
-	defer func() {
-		if err := db.Close(); err != nil {
-			logger.Error("database close failed")
+	var (
+		counter service.Counter = service.NopCounter{}
+		reader  metrics.Counts  = metrics.NoCounts{}
+		db      *counts.DB
+	)
+	if *counting {
+		var err error
+		db, err = counts.Open(ctx, *dbPath)
+		if err != nil {
+			// Open's error text is fixed and never carries the path or values.
+			logger.Error("database open failed")
+			return 1
 		}
-	}()
+		// Deferred first so it runs last, after the rollup goroutine has stopped.
+		defer func() {
+			if err := db.Close(); err != nil {
+				logger.Error("database close failed")
+			}
+		}()
+		counter, reader = db, db
+	} else {
+		logger.Info("counting off")
+	}
 
 	startCtx, cancel := context.WithTimeout(ctx, startupWindow)
 	err = store.Startup(startCtx, startupAttempts, startupBackoff)
@@ -136,8 +179,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		logger.Error("metrics listen failed")
 		return 1
 	}
-	srv := service.NewHTTPServer(*listen, service.NewServer(store, db, logger).Handler())
-	msrv := service.NewHTTPServer(*metricsListen, metrics.New(db, store, logger, time.Now))
+	srv := service.NewHTTPServer(*listen, service.NewServer(store, counter, logger).Handler())
+	msrv := service.NewHTTPServer(*metricsListen, metrics.New(reader, store, logger, time.Now))
 	logger.Info("listening", "addr", ln.Addr().String(), "metrics_addr", mln.Addr().String())
 	if ready != nil {
 		ready <- Addrs{Public: ln.Addr(), Metrics: mln.Addr()}
@@ -147,18 +190,20 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	defer ticker.Stop()
 	go store.Run(ctx, ticker.C)
 
-	rollCtx, stopRollup := context.WithCancel(ctx)
-	rollTicker := time.NewTicker(rollupInterval)
-	defer rollTicker.Stop()
-	rollDone := make(chan struct{})
-	go func() {
-		defer close(rollDone)
-		db.Run(rollCtx, rollTicker.C, time.Now, logger)
-	}()
-	defer func() {
-		stopRollup()
-		<-rollDone
-	}()
+	if db != nil {
+		rollCtx, stopRollup := context.WithCancel(ctx)
+		rollTicker := time.NewTicker(rollupInterval)
+		defer rollTicker.Stop()
+		rollDone := make(chan struct{})
+		go func() {
+			defer close(rollDone)
+			db.Run(rollCtx, rollTicker.C, time.Now, logger)
+		}()
+		defer func() {
+			stopRollup()
+			<-rollDone
+		}()
+	}
 
 	// Room for both so neither Serve goroutine blocks on send and leaks.
 	serveErr := make(chan error, 2)

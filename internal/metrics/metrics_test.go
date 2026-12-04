@@ -314,3 +314,33 @@ func TestHeadHasNoBody(t *testing.T) {
 		t.Errorf("status %d, body %d bytes", resp.StatusCode, len(b))
 	}
 }
+
+func TestNoCounts(t *testing.T) {
+	tests := []struct {
+		name     string
+		products fakeProducts
+		want     []string
+	}{
+		{"both loaded", bothLoaded(), []string{
+			`updates_product_file_loaded{product="wander"} 1`,
+			`updates_product_file_loaded{product="ramble"} 1`,
+			"# TYPE updates_agents_seen_yesterday gauge",
+			"updates_agents_active_30d_all 0\n",
+		}},
+		{"none loaded", fakeProducts{}, []string{`updates_product_file_loaded{product="wander"} 0`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := New(NoCounts{}, tt.products, logTo(&lockedBuf{}), fixedNow(time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC)))
+			rec := get(h, http.MethodGet, "/metrics")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status %d", rec.Code)
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(rec.Body.String(), w) {
+					t.Errorf("missing %q in %s", w, rec.Body.String())
+				}
+			}
+		})
+	}
+}
