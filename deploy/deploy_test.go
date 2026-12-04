@@ -36,21 +36,21 @@ func TestFilesContain(t *testing.T) {
 			`routers.updates.observability.accessLogs=false`,
 			`updates-ratelimit.ratelimit.average`, `ratelimit.period`, `ratelimit.burst`,
 			`provider = "nomad"`, `path     = "/healthz"`,
-			`access_mode     = "single-node-writer"`, `attachment_mode = "file-system"`,
+			`access_mode     = "single-node-multi-writer"`, `attachment_mode = "file-system"`,
 			`destination = "/data"`, `readonly_rootfs = true`,
 			`name     = "updates-metrics"`, `"traefik.enable=false"`,
 			`shutdown_delay = "5s"`, `kill_timeout = "15s"`,
 		}},
 		{"deploy/updates-volume.hcl", []string{
 			`name      = "updates-data"`, `type      = "host"`, `plugin_id = "mkdir"`, `node_pool = "default"`,
-			`access_mode     = "single-node-writer"`, `attachment_mode = "file-system"`,
+			`access_mode     = "single-node-multi-writer"`, `attachment_mode = "file-system"`,
 			`uid  = "65532"`, `gid  = "65532"`, `mode = "0700"`,
 		}},
 		{"docs/runbook.md", []string{
 			"wander volume create", "wander volume status -type host", "healthz",
 			"/v1/wander/latest.json", "UPDATES_COUNTING=false", "VACUUM INTO", ".backup",
 			"-wal", "-shm", "65532", "workflow_dispatch", "docs/metrics.md",
-			"single-node-writer", "25 minutes",
+			"single-node-multi-writer", "count = 1", "nightly backup", "25 minutes",
 			"The reverse proxy in front of the service keeps no access log for it. Like any HTTPS server, it sees the connecting IP address while handling the request, but does not record it.",
 			"The service's operational logs contain no IP addresses, request headers or instance identifiers.",
 			"Rate limiting is applied per IP address in memory and is not recorded.",
@@ -72,7 +72,7 @@ func TestFilesContain(t *testing.T) {
 }
 
 func TestFilesAvoid(t *testing.T) {
-	bad := regexp.MustCompile(`(?i)single-node-single-writer|loki|1password|nomadVar|privileged|cap_add|[ \t]+$`)
+	bad := regexp.MustCompile(`(?i)single-node-single-writer|no scheduled backup|loki|1password|nomadVar|privileged|cap_add|[ \t]+$`)
 	for _, f := range []string{
 		"deploy/updates.nomad.hcl", "deploy/updates-volume.hcl",
 		"docs/runbook.md",

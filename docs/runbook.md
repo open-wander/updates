@@ -83,13 +83,17 @@ To roll back, run the job again with the previous digest-pinned reference.
 The database holds per-ID rows for at most 30 days, per-day rows for at most
 about 48 hours, and daily counts without IDs for 13 months.
 
-No scheduled backup covers this volume. Losing it loses the counts only: the
-product files come from GitHub, and the service starts again with an empty
-database.
+A nightly backup covers this volume. It mounts the volume read-only, takes an
+online copy with `sqlite3 .backup`, and checks the copy with
+`PRAGMA integrity_check` before keeping it. Backup copies are kept for at most
+30 days, so they hold per-ID rows no longer than the database does. Losing the
+volume loses the counts only: the product files come from GitHub, and the
+service starts again with an empty database.
 
-The image is distroless, with no shell and no `sqlite3`. A second task cannot
-claim the volume while the service runs, because the access mode is
-`single-node-writer`. Back up from the operator's shell on the node instead.
+The volume's access mode is `single-node-multi-writer` so that the backup task
+can mount it while the service runs. The job's `count = 1` keeps a single
+writer. The image is distroless, with no shell and no `sqlite3`, so a manual
+backup runs from the operator's shell on the node.
 
 The database runs in WAL mode, so do not copy `updates.db` with `cp` while the
 service runs. The copy can miss data held in the `-wal` file.
