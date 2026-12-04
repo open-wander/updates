@@ -10,7 +10,7 @@ built in open-wander/wander.
 
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
-| 2.1 | Generator library: published releases and advisories to a product file | [prd-update-check-v1.md](active/prd-update-check-v1.md) | TODO | Needs: 1.1. Published releases only (no drafts or pre-releases); tag prefix removal; range mapping and `Components:` marker per `docs/product-file.md`; unsupported forms fail the run. Fixtures: saved copies of GHSA-pq9v-vf2c-25hw (server) and GHSA-2wcj-fvx5-m238 (none), and the `<= 0.6.0` / patched `0.6.1` form |
+| 2.1 | Generator library: published releases and advisories to a product file | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `generator` package: Build, DecodeReleases, DecodeAdvisories, Marshal, per-product Configs; fatal errors return no file, marker problems return the file plus an error; fixtures from published Ramble and Wander data |
 | 2.2 | Generator command and scheduled workflow committing `v1/<product>/latest.json` | [prd-update-check-v1.md](active/prd-update-check-v1.md) | TODO | Needs: 2.1. Every 15 minutes and on manual dispatch; commits only when a file changed |
 
 ## Phase 3: Service

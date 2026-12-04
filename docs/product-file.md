@@ -93,11 +93,16 @@ product's package:
 - `introduced` is the lower bound of `vulnerable_version_range` when it is
   `>= X`, and `0.0.0` when the range has no lower bound (for example
   `<= 0.6.0` or `< 0.6.1`).
-- `fixed` is the entry's first patched version (`patched_versions`), never the
-  upper bound of the range. Without a patched version, `fixed` is left out.
+- `fixed` is the entry's patched version (`patched_versions`), never the
+  upper bound of the range. Without a patched version, `fixed` is left out. A
+  list of several patched versions fails the run with a message naming the
+  advisory.
 - Supported range forms are `< X`, `<= X`, `>= X`, `= X`, and a lower and an
-  upper bound joined by a comma (`>= X, < Y`). Any other form, such as a
-  lower bound with `>`, fails the run with a message naming the advisory.
+  upper bound joined by a comma (`>= X, < Y` or `>= X, <= Y`). Any other form,
+  such as a lower bound with `>`, fails the run with a message naming the
+  advisory.
+- A published advisory with no entry for the product's package fails the run,
+  unless it carries `Components: none`.
 - An advisory with several `vulnerabilities` entries for the product becomes
   one product file entry per vulnerability entry, with the same `id`.
 - Versions in ranges are normalised like release tags: a leading `v` or a tag

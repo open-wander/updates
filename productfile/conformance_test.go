@@ -2,7 +2,6 @@ package productfile_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,39 +10,11 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
+	"github.com/open-wander/updates/internal/schematest"
 	"github.com/open-wander/updates/productfile"
 )
 
 const schemaPath = "../schema/product-file.schema.json"
-
-// compileSchema registers the local schema under its own $id so the
-// compiler never needs a network loader.
-func compileSchema(t *testing.T) *jsonschema.Schema {
-	t.Helper()
-	raw, err := os.ReadFile(schemaPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var head struct {
-		ID string `json:"$id"`
-	}
-	if err := json.Unmarshal(raw, &head); err != nil || head.ID == "" {
-		t.Fatalf("schema has no $id: %v", err)
-	}
-	c := jsonschema.NewCompiler()
-	if err := c.AddResource(head.ID, doc); err != nil {
-		t.Fatal(err)
-	}
-	s, err := c.Compile(head.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
-}
 
 // row records what each validator is expected to do with a fixture.
 // They agree everywhere except where noted in the row.
@@ -116,7 +87,7 @@ func conformanceRows() []row {
 }
 
 func TestConformance(t *testing.T) {
-	schema := compileSchema(t)
+	schema := schematest.Compile(t, schemaPath)
 
 	rows := conformanceRows()
 	listed := map[string]bool{}
