@@ -7,6 +7,7 @@
 name      = "updates-data"
 type      = "host"
 plugin_id = "mkdir"
+node_pool = "default"
 
 # Leave node_id out so the servers choose a node, or pin one:
 # node_id = "NODE_ID"

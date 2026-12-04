@@ -27,12 +27,13 @@ variable "image" {
 
 variable "datacenters" {
   type    = list(string)
-  default = ["dc1"]
+  default = ["hz-nbg1"]
 }
 
 job "updates" {
   type        = "service"
   datacenters = var.datacenters
+  node_pool   = "default"
 
   group "updates" {
     # One instance: the counts and the SQLite file belong to one process, and
