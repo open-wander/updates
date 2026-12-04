@@ -75,3 +75,22 @@
   helper in generator could move to internal/schematest.
 - PATTERN: errors - errors.Join with fatal (nil file) and non-fatal (file plus
   error) problems lets the command show what it built and still fail the run.
+
+## 2026-12-04 - Task 2.2: generator command and workflow
+
+- Files: cmd/generate/{main,github,write}.go and tests,
+  .github/workflows/generate.yml, Makefile `generate` target, README
+  "Product files" section, .gitignore for temp files.
+- Behaviour: fetches releases and published advisories (Link pagination, at
+  most 5 pages; hitting the cap is an error), never follows redirects or
+  off-host next links, writes atomically and only when bytes change. Any
+  error for a product leaves its file untouched; other products continue;
+  exit 1 at the end. The workflow commits what changed, then fails the job.
+- Advisor review: MINOR, fixed by the orchestrator: fixtures read on the test
+  goroutine (t.Fatal was called in the handler goroutine); job timeout of 10
+  minutes; a token is refused over plain http except to loopback.
+- Unverified until the first live run: whether github.token may read the
+  published advisories of open-wander/wander and open-wander/ramble (they are
+  public; drop the token if it gets 403); cursor pagination on advisories;
+  pushes made with GITHUB_TOKEN do not trigger ci.yml; GitHub disables
+  scheduled workflows after 60 days without repository activity.

@@ -1,0 +1,71 @@
+name: generate
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Runs never overlap. GitHub keeps one pending run and a newer pending run
+# replaces it, which is fine: every run regenerates everything from scratch.
+concurrency:
+  group: generate
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: .go-version
+      # The generator never touches the file of a product that failed, so
+      # whatever it did write is safe to commit. The exit status is kept and
+      # the job fails at the end, so one product's broken advisory does not
+      # freeze the other products.
+      - name: Generate
+        id: generate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          go run ./cmd/generate
+          echo "status=$?" >> "$GITHUB_OUTPUT"
+      - name: Commit and push
+        if: always()
+        run: |
+          if [ -z "$(git status --porcelain -- v1/)" ]; then
+            echo "No product file changed."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add v1/
+          git commit -s -m 'chore(v1): update product files'
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              break
+            fi
+            echo "Push rejected (attempt ${attempt}); rebasing."
+            git pull --rebase origin main
+          done
+          echo "Could not push after 3 attempts."
+          exit 1
+      - name: Fail if generation failed
+        if: steps.generate.outputs.status != '0'
+        env:
+          STATUS: ${{ steps.generate.outputs.status }}
+        run: |
+          echo "Generator exited with status ${STATUS}."
+          exit 1
