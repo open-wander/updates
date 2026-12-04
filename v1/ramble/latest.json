@@ -1,0 +1,17 @@
+{
+  "product": "ramble",
+  "latest": "0.6.2",
+  "release_notes_url": "https://github.com/open-wander/ramble/releases/tag/v0.6.2",
+  "advisories": [
+    {
+      "id": "GHSA-pq9v-vf2c-25hw",
+      "introduced": "0.0.0",
+      "fixed": "0.6.1",
+      "severity": "high",
+      "components": [
+        "server"
+      ],
+      "url": "https://github.com/open-wander/ramble/security/advisories/GHSA-pq9v-vf2c-25hw"
+    }
+  ]
+}
