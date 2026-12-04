@@ -1,6 +1,6 @@
 GOSEC_VERSION := v2.30.0
 
-.PHONY: build test lint check generate run
+.PHONY: build test lint check generate run image
 
 build:
 	go build ./...
@@ -25,3 +25,7 @@ generate:
 # Serves the saved fixtures on :8080 for local poking. Not product data.
 run:
 	go run ./cmd/updates -source-dir internal/service/testdata -db $$(mktemp -d)/updates.db
+
+# Builds the container image locally. Not part of check.
+image:
+	docker build --build-arg VERSION=dev -t updates:dev .

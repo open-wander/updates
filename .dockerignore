@@ -1,0 +1,10 @@
+.git
+.github
+prds/
+v1/
+**/testdata
+bin/
+*.out
+coverage.*
+ci/__pycache__
+*.md

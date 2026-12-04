@@ -165,3 +165,41 @@
   twice) and give the 31-day active window. Open nits: a single-entry map loop
   in a cmd test; ':8080' vs '0.0.0.0:8080' is caught by address-in-use (exit 1),
   not by the usage check.
+
+## 2026-12-04 - Task 4.1: container image and counting switch
+
+- Files: Dockerfile, .dockerignore, .github/workflows/release.yml, ci.yml image
+  job (amd64 and arm64, no push), Makefile `image`, README "Container image";
+  cmd/updates -version and -counting / UPDATES_COUNTING; metrics.NoCounts.
+- Image: cross-compiled with BUILDPLATFORM, CGO_ENABLED=0, runs as 65532 with
+  a read-only root filesystem; /data is the only writable path. Docker actions
+  pinned by SHA (login v4.8.0, setup-buildx v4.4.1, metadata v6.2.0,
+  build-push v7.4.0). Provenance attestation skipped.
+- Counting off: no database, no rollup, NopCounter; /v1/check still answers;
+  metrics show empty count families and the product loaded gauge.
+- Advisor review: MINOR. Fixed: the release trigger only matches vX.Y.Z tags.
+  Open: the counting-on test does not assert that a check was counted.
+- Hand-off for 4.2: set UPDATES_METRICS_LISTEN in the job (default is
+  loopback); the first ghcr.io push creates a private package, so make it
+  public; the host volume directory must be writable by UID 65532.
+
+## 2026-12-04 - Task 4.2: job, volume and runbook
+
+- Files: deploy/updates.nomad.hcl, deploy/updates-volume.hcl,
+  deploy/deploy_test.go (content checks, whitespace-insensitive),
+  docs/runbook.md, README documentation links.
+- Advisor plan: REVISE. Wander's dynamic host volume docs show
+  single-node-writer, not the CSI mode single-node-single-writer; the mkdir
+  plugin takes uid/gid/mode parameters as quoted strings.
+- Owner decision 2026-12-04: no privacy notice draft in this repository; each
+  product has its own notice. FR-10 now points to the Wander notice.
+- Advisor review: MINOR. Fixed: the access-log comment says the service never
+  reads client addresses; the deploy test no longer depends on alignment.
+- Validation: `wander fmt -check deploy/` and `wander job run -output` locally
+  (the installed wander predates dynamic host volumes, so the volume block was
+  only parsed). No cluster was contacted.
+
+## 2026-12-04 - Update check PRD complete in this repository
+
+- All 10 tasks done. PRD moved to prds/done/. The Wander agent side
+  (US-001 to US-004) is built in open-wander/wander.

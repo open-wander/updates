@@ -18,7 +18,7 @@ Release and security information for every Open Wander product, served at
 - a Go client package that Wander and Ramble import (planned)
 
 Products today: `wander` and `ramble`. The design is in
-`prds/active/prd-update-check-v1.md` (or `prds/done/` once built).
+`prds/done/prd-update-check-v1.md`.
 
 ## Sources of truth
 
