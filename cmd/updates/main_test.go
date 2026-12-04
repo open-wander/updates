@@ -137,6 +137,9 @@ func TestRunServesAndShutsDown(t *testing.T) {
 			if !bytes.Contains(mbody, []byte("updates_product_file_loaded")) {
 				t.Errorf("metrics lack updates_product_file_loaded")
 			}
+			if !bytes.Contains(mbody, []byte("updates_ramble_agents_seen_yesterday")) {
+				t.Errorf("metrics lack the Ramble families")
+			}
 			// The public port must not serve metrics.
 			preq, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addrs.Public.String()+"/metrics", nil)
 			presp, err := http.DefaultClient.Do(preq)

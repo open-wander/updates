@@ -229,3 +229,14 @@
 - Advisor review: MINOR. Fixed: dead assignment in the upgrade test; product
   check uses the map instead of allocating Products() per call. Note for 5.2:
   set the product from the route, no new "wander" literals.
+
+## 2026-12-04 - Tasks 5.2 and 5.3: Ramble route and metrics
+
+- 5.2: serveCheck shared by checkLegacy and checkProduct; clusterRole table
+  ({"wander": "server"}) with a drift test against productfile.Components;
+  caps map per product with TestEveryProductHasCaps. Review PASS.
+- 5.3: Ramble families written after updates_product_file_loaded; all
+  queries run before any write, so a failure is a clean 500. Review PASS.
+- PATTERN: [workflow] the two tasks ran at the same time in one checkout;
+  each saw the other's half-done files. Run dependent tasks in separate
+  workflow calls or confirm the script runs them in sequence.

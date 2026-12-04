@@ -39,13 +39,13 @@ version, OS, architecture and role.
 | `updates_clusters_seen_yesterday_all` | none | Sum of `updates_clusters_seen_yesterday`. |
 | `updates_clusters_new_yesterday_all` | none | Sum of `updates_clusters_new_yesterday`. |
 | `updates_clusters_active_30d_all` | none | Sum of `updates_clusters_active_30d`. |
+| `updates_product_file_loaded` | `product` | 1 when the service holds a good copy of the product file, otherwise 0. |
 
 The daily figures are kept per version. An agent that upgrades during a day,
 or a cluster whose leader reports two versions in one day, is counted once
 under each version, so the `*_yesterday_all` totals can be higher than the
 number of distinct agents or clusters. The `*_active_30d` figures use each
 agent's and cluster's latest version and count each one once.
-| `updates_product_file_loaded` | `product` | 1 when the service holds a good copy of the product file, otherwise 0. |
 
 The totals are separate families so that an alert needs no sum. For example,
 `updates_clusters_new_yesterday_all > 0` fires when any new cluster was seen
@@ -53,6 +53,34 @@ yesterday.
 
 No metric has a date label. Only yesterday is exposed; the scraper keeps the
 history.
+
+## Ramble
+
+Ramble agents are counted in parallel families named `updates_ramble_*`. They
+mirror the Wander agent families, with the same labels, and are written after
+`updates_product_file_loaded`.
+
+| Metric | Labels | Meaning |
+| --- | --- | --- |
+| `updates_ramble_agents_seen_yesterday` | `version`, `os`, `arch`, `role` | Ramble agents seen on the last completed UTC day. |
+| `updates_ramble_agents_new_yesterday` | `version`, `os`, `arch`, `role` | Ramble agents first seen on that day. |
+| `updates_ramble_agents_active_30d` | `version`, `os`, `arch`, `role` | Ramble agents seen on or after the day 30 days before today, by their latest attributes. |
+| `updates_ramble_agents_seen_yesterday_all` | none | Sum of `updates_ramble_agents_seen_yesterday`. |
+| `updates_ramble_agents_new_yesterday_all` | none | Sum of `updates_ramble_agents_new_yesterday`. |
+| `updates_ramble_agents_active_30d_all` | none | Sum of `updates_ramble_agents_active_30d`. |
+
+- The `role` values are `cli` and `server`.
+- Ramble has no cluster families.
+- There is no minimum group size for Ramble either: a single agent appears as 1.
+- With counting off, the labelled families have no samples and the totals
+  read 0, as for Wander.
+
+### Why Wander has no product label
+
+The Wander series keep the names and labels they had before products were
+counted, so existing alerts and dashboards keep working. Adding a `product`
+label would change the identity of every series. Each further product gets its
+own parallel `updates_<product>_*` families instead.
 
 ## Timing
 
