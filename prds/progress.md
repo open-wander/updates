@@ -209,3 +209,11 @@
 - 10 PASS, 1 PARTIAL (rollup across a restart untested). Owner asked for the
   test: TestRollupAcrossRestart in internal/counts. Report in
   prds/verification.md.
+
+## 2026-12-04 - Import: Ramble counting
+
+- Owner decisions: count `ramble server` and the CLI, split by role; Ramble
+  sends a random installation ID with an opt-out, same retention as Wander.
+- Phase 5 added with 4 tasks. Open in planning: metric shape (product label
+  recommended) and the Ramble ID opt-out name, to agree with the Ramble
+  session.
