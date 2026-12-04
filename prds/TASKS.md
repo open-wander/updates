@@ -4,12 +4,7 @@ Task status lives only in this file and `TASKS-archive.md`. Scope: the parts
 of the update check that live in this repository. The Wander agent side is
 built in open-wander/wander.
 
-## Phase 1: Foundation
-
-| # | Task | PRD | Status | Notes |
-|---|------|-----|--------|-------|
-| 1.1 | Go module, Makefile, CI (vet, test, gosec), and a `productfile` package with Go types and a strict validator matching `schema/product-file.schema.json` | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `productfile` package: strict json/v2 Parse, Validate, ValidateAdvisory(product, a), Components map; conformance test runs 36 rows through the schema and Parse; CI with gosec v2.30.0 |
-| 1.2 | Shared Go client package: fetch, matching rule, components filter, log messages, opt-out and CI, jittered schedule | [prd-update-check-v1.md](active/prd-update-check-v1.md) | TODO | Needs: 1.1. Rules in `docs/product-file.md`. Fetch: 10s timeout, no redirects, 16 KiB, https only; invalid files and entries ignored |
+## Phase 1: Foundation — 2 tasks completed 2026-12-04 (see [TASKS-archive.md](TASKS-archive.md))
 
 ## Phase 2: Generator
 

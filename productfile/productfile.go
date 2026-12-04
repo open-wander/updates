@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 )
@@ -28,6 +29,13 @@ const (
 var Components = map[string][]string{
 	"wander": {"server", "client"},
 	"ramble": {"cli", "server"},
+}
+
+// OptOutEnv names the environment variable that switches the update check off
+// for each product. It has the same keys as Components.
+var OptOutEnv = map[string]string{
+	"wander": "WANDER_DISABLE_UPDATE_CHECK",
+	"ramble": "RAMBLE_NO_UPDATE_CHECK",
 }
 
 // Products returns the known product names in sorted order.
@@ -95,4 +103,78 @@ func rejectNull(data []byte) error {
 			return errors.New("productfile: null is not allowed")
 		}
 	}
+}
+
+// ParseLenient is Parse for clients. A file whose top-level members do not
+// parse or validate, or whose product is not expectedProduct, is refused. An
+// advisory entry that does not decode strictly or fails ValidateAdvisory is
+// dropped and the rest are kept, so one bad entry cannot hide the others.
+//
+// A duplicate member name anywhere in the input, including inside an advisory,
+// is a syntax error for the decoder and refuses the whole file.
+func ParseLenient(expectedProduct string, data []byte) (*File, error) {
+	if len(data) > MaxSize {
+		return nil, errors.New("productfile: input exceeds the size limit")
+	}
+	// Optional and array members are held raw so that null can be told apart
+	// from absent, as Parse does.
+	var top struct {
+		Product         string         `json:"product"`
+		Latest          string         `json:"latest"`
+		ReleaseNotesURL string         `json:"release_notes_url"`
+		MinSupported    jsontext.Value `json:"min_supported"`
+		Advisories      jsontext.Value `json:"advisories"`
+	}
+	if err := json.Unmarshal(data, &top, json.RejectUnknownMembers(true)); err != nil {
+		return nil, errors.New("productfile: input does not match the product file structure")
+	}
+	f := File{
+		Product:         top.Product,
+		Latest:          top.Latest,
+		ReleaseNotesURL: top.ReleaseNotesURL,
+		Advisories:      []Advisory{},
+	}
+	if top.MinSupported != nil {
+		if top.MinSupported.Kind() == 'n' {
+			return nil, errors.New("productfile: null is not allowed")
+		}
+		var ms string
+		if err := json.Unmarshal(top.MinSupported, &ms); err != nil {
+			return nil, errors.New("productfile: input does not match the product file structure")
+		}
+		f.MinSupported = &ms
+	}
+	if top.Advisories == nil {
+		return nil, errors.New("advisories: missing")
+	}
+	if top.Advisories.Kind() == 'n' {
+		return nil, errors.New("productfile: null is not allowed")
+	}
+	var raw []jsontext.Value
+	if err := json.Unmarshal(top.Advisories, &raw); err != nil {
+		return nil, errors.New("productfile: input does not match the product file structure")
+	}
+	if len(raw) > MaxAdvisories {
+		return nil, fmt.Errorf("advisories: more than %d entries", MaxAdvisories)
+	}
+	if err := f.Validate(); err != nil {
+		return nil, err
+	}
+	if f.Product != expectedProduct {
+		return nil, errors.New("product: not the expected product")
+	}
+	for _, r := range raw {
+		if rejectNull(r) != nil {
+			continue
+		}
+		var a Advisory
+		if json.Unmarshal(r, &a, json.RejectUnknownMembers(true)) != nil {
+			continue
+		}
+		if ValidateAdvisory(f.Product, a) != nil {
+			continue
+		}
+		f.Advisories = append(f.Advisories, a)
+	}
+	return &f, nil
 }

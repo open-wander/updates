@@ -32,7 +32,10 @@ Products today: `wander` and `ramble`. The design is in
 
 - The service never reads the connecting address or any request header except
   `Content-Type` and `Content-Length`, and never stores either. Error responses
-  never echo submitted data.
+  never echo submitted data. Its logs never contain an IP address, a request
+  header, an instance ID or a cluster ID.
+- Public text (docs, privacy notice, runbooks) never names or describes where
+  operational logs are stored, or how long they are kept.
 - Validation errors name the field and never echo the untrusted value.
 - A client never downloads, installs or runs anything because of a product
   file, and stays silent on any error.
