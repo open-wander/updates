@@ -249,3 +249,7 @@
 - Runbook: back up before a version that changes the schema; rollback across
   a schema change needs a restore, because an older version refuses a newer
   schema.
+
+## 2026-12-04 - Phase 5 complete
+
+- PRD moved to prds/done/. The Ramble side is built in open-wander/ramble.

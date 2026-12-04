@@ -67,7 +67,7 @@ Build locally with `make image`.
 The schema, the generator, the update service and the client package are
 built. Deployment is the operator's step; see the [runbook](docs/runbook.md).
 The design is in [prds/done/prd-update-check-v1.md](prds/done/prd-update-check-v1.md);
-counting Ramble installations is in [prds/active/prd-ramble-check.md](prds/active/prd-ramble-check.md).
+counting Ramble installations is in [prds/done/prd-ramble-check.md](prds/done/prd-ramble-check.md).
 
 The client package sends a check with `Client.CheckProduct(ctx, product, body)`
 to `/v1/<product>/check`, or reads the file without counting with
