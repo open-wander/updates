@@ -203,3 +203,9 @@
 
 - All 10 tasks done. PRD moved to prds/done/. The Wander agent side
   (US-001 to US-004) is built in open-wander/wander.
+
+## 2026-12-04 - norman verify
+
+- 10 PASS, 1 PARTIAL (rollup across a restart untested). Owner asked for the
+  test: TestRollupAcrossRestart in internal/counts. Report in
+  prds/verification.md.
