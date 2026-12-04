@@ -1,0 +1,377 @@
+[
+  {
+    "ghsa_id": "GHSA-4gq7-wp5h-hv75",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/open-wander/wander/security-advisories/GHSA-4gq7-wp5h-hv75",
+    "html_url": "https://github.com/open-wander/wander/security/advisories/GHSA-4gq7-wp5h-hv75",
+    "summary": "Server stops on a token with a malformed key ID header",
+    "description": "### Impact\n\nWhen ACLs are enabled, the server treats an authentication token that is not an ACL token ID as a signed identity token. It read the key ID from the unverified token header and assumed it was a string. A token whose key ID header is a number, boolean, object or array caused a panic before the signature was checked.\n\nA request that reaches the server over RPC is served without panic recovery, so the server process stops. Requests sent to a client agent's HTTP API are forwarded to a server over RPC. Anyone who can send an HTTP request to a client agent, or reach a server's RPC port, can stop a server without a valid token. Stopping enough servers in turn makes the cluster lose its leader. A request sent directly to a server's HTTP API returns an error instead, because the HTTP server recovers the panic.\n\nClusters without ACLs enabled are not affected.\n\n### Patches\n\nFixed in Wander 0.1.4. A token whose key ID header is not a string is refused with an error. A panic in an RPC handler now closes that connection and is logged instead of stopping the server process.\n\n### Workarounds\n\nRestrict network access to the HTTP API of client agents and to the RPC port of servers to trusted hosts. With TLS enabled for RPC (`tls.rpc`), only holders of a certificate signed by the cluster CA can reach the RPC port directly. Requiring client certificates on the HTTP API (`tls.verify_https_client`) limits who can send requests to client agents.\n\n### References\n\n- Inherited from HashiCorp Nomad 1.6.5, from which Wander is forked.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "quartermasterow-advisories[bot]",
+      "id": 362025219,
+      "node_id": "BOT_kgDOFZQRAw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/200289126?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D",
+      "html_url": "https://github.com/apps/quartermasterow-advisories",
+      "followers_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-4gq7-wp5h-hv75",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-03T10:38:53Z",
+    "published_at": "2026-12-03T10:38:53Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "go",
+          "name": "github.com/open-wander/wander"
+        },
+        "vulnerable_version_range": "<= 0.1.3",
+        "patched_versions": "0.1.4",
+        "vulnerable_functions": [
+
+        ]
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-248",
+        "name": "Uncaught Exception"
+      },
+      {
+        "cwe_id": "CWE-704",
+        "name": "Incorrect Type Conversion or Cast"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-248",
+      "CWE-704"
+    ],
+    "credits": [
+
+    ],
+    "credits_detailed": [
+
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-4qgx-ffcx-fjgr",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/open-wander/wander/security-advisories/GHSA-4qgx-ffcx-fjgr",
+    "html_url": "https://github.com/open-wander/wander/security/advisories/GHSA-4qgx-ffcx-fjgr",
+    "summary": "Docker driver load option reads files outside the task directory",
+    "description": "### Impact\n\nThe Docker task driver's `load` option names an image archive in the task's `local` directory. The client joined the value to that directory without checking it, so a job could name a path such as `../../../../path/on/host`, or a symlink in `local` that points elsewhere. The Wander agent, which usually runs as root, then opened that host file and streamed it to the Docker daemon's image load. A user who may submit jobs could load image archives that belong to other jobs or to the host, or make the agent stream a device file to the Docker daemon.\n\nThe attacker needs permission to submit jobs that use the Docker driver.\n\n### Patches\n\nFixed in Wander 0.1.3. The archive is opened through a root on the task's `local` directory, so a path or symlink that leads out of it is refused and the task fails with `unable to open image archive`. A job whose `load` value relied on leaving the `local` directory stops working.\n\n### Workarounds\n\nRestrict `submit-job` to trusted users, or review the `load` option of Docker jobs before they are submitted, for example with a policy check in the submission pipeline.\n\n### References\n\n- Inherited from HashiCorp Nomad 1.6.5, from which Wander is forked.",
+    "severity": "medium",
+    "author": null,
+    "publisher": {
+      "login": "quartermasterow-advisories[bot]",
+      "id": 362025219,
+      "node_id": "BOT_kgDOFZQRAw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/200289126?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D",
+      "html_url": "https://github.com/apps/quartermasterow-advisories",
+      "followers_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-4qgx-ffcx-fjgr",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-02T17:38:44Z",
+    "published_at": "2026-12-02T17:38:44Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "go",
+          "name": "github.com/open-wander/wander"
+        },
+        "vulnerable_version_range": "<= 0.1.2",
+        "patched_versions": "0.1.3",
+        "vulnerable_functions": [
+
+        ]
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-22",
+        "name": "Improper Limitation of a Pathname to a Restricted Directory"
+      },
+      {
+        "cwe_id": "CWE-59",
+        "name": "Improper Link Resolution Before File Access"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-22",
+      "CWE-59"
+    ],
+    "credits": [
+
+    ],
+    "credits_detailed": [
+
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-28f6-56rw-9g28",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/open-wander/wander/security-advisories/GHSA-28f6-56rw-9g28",
+    "html_url": "https://github.com/open-wander/wander/security/advisories/GHSA-28f6-56rw-9g28",
+    "summary": "Client writes migrated allocation data outside the allocation directory",
+    "description": "### Impact\n\nWhen a job uses `ephemeral_disk { migrate = true }`, a Wander client that receives a replacement allocation downloads the previous allocation's directory from the client node that ran it, as a tar stream. The receiving client unpacked that stream without checking entry names or symlinks. A client node under an attacker's control could send entries such as `../` paths, or a symlink followed by a file written through it, and make the receiving client create or overwrite files anywhere on its host with the permissions of the Wander agent, which usually runs as root.\n\nThe attacker needs control of a client node in the same cluster that the scheduler selects as the previous node of a migrating allocation.\n\n### Patches\n\nFixed in Wander 0.1.3. The client unpacks the stream through a root opened on the destination directory, refuses entry names that are not local paths, applies only permission bits from the stream and returns directory creation errors.\n\n### Workarounds\n\nDo not set `migrate = true` in `ephemeral_disk` blocks, or restrict which nodes can join the cluster with mutual TLS and node ACLs so that an untrusted host cannot act as a client.\n\n### References\n\n- Inherited from HashiCorp Nomad 1.6.5, from which Wander is forked.",
+    "severity": "medium",
+    "author": null,
+    "publisher": {
+      "login": "quartermasterow-advisories[bot]",
+      "id": 362025219,
+      "node_id": "BOT_kgDOFZQRAw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/200289126?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D",
+      "html_url": "https://github.com/apps/quartermasterow-advisories",
+      "followers_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-28f6-56rw-9g28",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-02T17:38:43Z",
+    "published_at": "2026-12-02T17:38:43Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "go",
+          "name": "github.com/open-wander/wander"
+        },
+        "vulnerable_version_range": "<= 0.1.2",
+        "patched_versions": "0.1.3",
+        "vulnerable_functions": [
+
+        ]
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-22",
+        "name": "Improper Limitation of a Pathname to a Restricted Directory"
+      },
+      {
+        "cwe_id": "CWE-59",
+        "name": "Improper Link Resolution Before File Access"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-22",
+      "CWE-59"
+    ],
+    "credits": [
+
+    ],
+    "credits_detailed": [
+
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-5pv7-663p-fvqj",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/open-wander/wander/security-advisories/GHSA-5pv7-663p-fvqj",
+    "html_url": "https://github.com/open-wander/wander/security/advisories/GHSA-5pv7-663p-fvqj",
+    "summary": "Client node secret passes server ACL checks when ACLs are enabled",
+    "description": "### Impact\n\nWith ACLs enabled, a request authenticated with a client node's secret ID resolved to no ACL object on the server. Endpoints read a missing ACL object as ACLs being disabled, so the request passed their ACL checks with the effect of a management token. This covers job deregistration and reads, operator endpoints, variables (read, list and write), node drain of any node, and service registration deletion. Job registration was refused by an earlier token check.\n\nEvery client host stores its node secret, so control of one client host gives cluster-wide management access.\n\nThe behaviour is inherited from Nomad 1.6.5, which Wander continues. Clusters with ACLs disabled are not affected, because they have no ACL boundary.\n\n### Patches\n\nWith ACLs enabled the server now gives a deny-all ACL to any identity that has neither an ACL token nor workload claims. Endpoints built for node requests keep accepting the node through the node-aware resolver. Node.UpdateDrain accepts a node only for starting a drain of itself, and ServiceRegistration.DeleteByID only for the node's own registrations. Variables authorisation now checks whether ACLs are enabled.\n\nFixed in: 0.1.2.\n\n### Workarounds\n\nRestrict access to client node state directories (which hold the node secret) to root, and limit network access to the server RPC port to known client and server hosts. Mutual TLS with verify_server_hostname limits who can connect, but does not stop a compromised client host.\n\n### Credit\n\nFound during an internal code review of Wander.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "quartermasterow-advisories[bot]",
+      "id": 362025219,
+      "node_id": "BOT_kgDOFZQRAw",
+      "avatar_url": "https://avatars.githubusercontent.com/u/200289126?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D",
+      "html_url": "https://github.com/apps/quartermasterow-advisories",
+      "followers_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-5pv7-663p-fvqj",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-01T19:40:24Z",
+    "published_at": "2026-12-01T19:40:24Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "go",
+          "name": "github.com/open-wander/wander"
+        },
+        "vulnerable_version_range": "<= 0.1.1",
+        "patched_versions": "0.1.2",
+        "vulnerable_functions": [
+
+        ]
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-863",
+        "name": "Incorrect Authorization"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-863"
+    ],
+    "credits": [
+
+    ],
+    "credits_detailed": [
+
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  }
+]

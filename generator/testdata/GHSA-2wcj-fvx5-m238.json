@@ -1,0 +1,90 @@
+{
+  "ghsa_id": "GHSA-2wcj-fvx5-m238",
+  "cve_id": null,
+  "url": "https://api.github.com/repos/open-wander/ramble/security-advisories/GHSA-2wcj-fvx5-m238",
+  "html_url": "https://github.com/open-wander/ramble/security/advisories/GHSA-2wcj-fvx5-m238",
+  "summary": "Release workflows let any write collaborator deploy to production and reach release secrets",
+  "description": "## Impact\n\nThis concerns the repository's CI/CD configuration, not the shipped binaries.\n\n- `release.yml` runs on `workflow_dispatch` from any ref, and all release secrets are repository-level with no environment gate. Any collaborator with write access can deploy arbitrary code to production and read the deployment token and the release GitHub App key.\n- `ci.yml` uses a self-hosted runner that can reach the deployment API, and pull requests on this public repository can run on it.\n- The companion Terraform provider repository has the same pattern: a write collaborator can produce a GPG-signed provider release (a direct `v*` tag push or a self-merged regeneration PR) and can read the signing key.\n\n## Affected files\n\n- `.github/workflows/release.yml`\n- `.github/workflows/ci.yml`\n- `open-wander/terraform-provider-ramble`: `.github/workflows/release.yml`, `.github/workflows/tag-release.yml`\n\n## Patches\n\nFixed in v0.6.1 (release workflow and repository settings) and in terraform-provider-ramble v0.2.0.\n\n- A release waits for one approval in the `release-approval` environment before any job runs. The jobs that use secrets run in the `release` environment, which holds the secrets and admits only `main`. No release secret is a repository secret.\n- Releases run only from `main`.\n- Pull request CI runs on GitHub-hosted runners. The self-hosted runner is used only by release jobs, after the approval.\n- Fork pull requests from outside contributors need approval before workflows run.\n- Provider: GoReleaser signing runs in a `release` environment with required reviewers that admits only `v*` tags. `v*` tag creation is restricted by ruleset to administrators and the release App. The tag-release workflow runs on push to `main` (not `pull_request_target`) and tags only a merged regeneration pull request whose single commit, author and changed files all come from the release App.\n\nMaintainers who copied these workflows should move release secrets into a protected environment and limit release workflows to the default branch.\n\n\nComponents: none",
+  "severity": "high",
+  "author": null,
+  "publisher": {
+    "login": "quartermasterow-advisories[bot]",
+    "id": 362025219,
+    "node_id": "BOT_kgDOFZQRAw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/200289126?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D",
+    "html_url": "https://github.com/apps/quartermasterow-advisories",
+    "followers_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/followers",
+    "following_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/following{/other_user}",
+    "gists_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/subscriptions",
+    "organizations_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/orgs",
+    "repos_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/repos",
+    "events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/received_events",
+    "type": "Bot",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "identifiers": [
+    {
+      "value": "GHSA-2wcj-fvx5-m238",
+      "type": "GHSA"
+    }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2026-12-04T10:41:52Z",
+  "published_at": "2026-12-03T10:09:18Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "submission": null,
+  "vulnerabilities": [
+    {
+      "package": {
+        "ecosystem": "go",
+        "name": "github.com/open-wander/ramble"
+      },
+      "vulnerable_version_range": "<= 0.6.0",
+      "patched_versions": "0.6.1",
+      "vulnerable_functions": [
+
+      ]
+    }
+  ],
+  "cvss_severities": {
+    "cvss_v3": {
+      "vector_string": null,
+      "score": null
+    },
+    "cvss_v4": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  "cwes": [
+    {
+      "cwe_id": "CWE-284",
+      "name": "Improper Access Control"
+    }
+  ],
+  "cwe_ids": [
+    "CWE-284"
+  ],
+  "credits": [
+
+  ],
+  "credits_detailed": [
+
+  ],
+  "collaborating_users": null,
+  "collaborating_teams": null,
+  "private_fork": null,
+  "comments": 0,
+  "cvss": {
+    "vector_string": null,
+    "score": null
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "ghsa_id": "GHSA-pq9v-vf2c-25hw",
+  "cve_id": null,
+  "url": "https://api.github.com/repos/open-wander/ramble/security-advisories/GHSA-pq9v-vf2c-25hw",
+  "html_url": "https://github.com/open-wander/ramble/security/advisories/GHSA-pq9v-vf2c-25hw",
+  "summary": "Web edit of an organisation-owned resource moves it out of the organisation",
+  "description": "## Impact\n\nEditing an organisation-owned pack or job in the web interface moves it out of the organisation and into the editing user's personal namespace. The owner select on the edit form has no selected option for the current organisation, and an empty owner value clears the resource's organisation. Any organisation member who can edit the resource triggers this by saving the form unchanged, and the organisation loses control of the resource.\n\nThe same handler also lets a member who is not an owner of the source organisation move a resource into another organisation they own.\n\n## Affected code\n\n- `views/edit_resource.html` (owner select)\n- `internal/handlers/resource_crud.go` (edit handler)\n- `internal/services/resource/service.go` (ownership update)\n\n## Patches\n\nFixed in v0.6.1. Keep the current owner when the owner field is unchanged. Moving a resource out of or into an organisation requires owner rights on the source organisation.\n\n## Workarounds\n\nAvoid editing organisation-owned resources in the web interface until v0.6.1 or later is deployed. The `/v1` API is not affected.\n\n\nComponents: server",
+  "severity": "high",
+  "author": null,
+  "publisher": {
+    "login": "quartermasterow-advisories[bot]",
+    "id": 362025219,
+    "node_id": "BOT_kgDOFZQRAw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/200289126?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D",
+    "html_url": "https://github.com/apps/quartermasterow-advisories",
+    "followers_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/followers",
+    "following_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/following{/other_user}",
+    "gists_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/subscriptions",
+    "organizations_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/orgs",
+    "repos_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/repos",
+    "events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/quartermasterow-advisories%5Bbot%5D/received_events",
+    "type": "Bot",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "identifiers": [
+    {
+      "value": "GHSA-pq9v-vf2c-25hw",
+      "type": "GHSA"
+    }
+  ],
+  "state": "published",
+  "created_at": null,
+  "updated_at": "2026-12-04T10:41:49Z",
+  "published_at": "2026-12-03T10:09:16Z",
+  "closed_at": null,
+  "withdrawn_at": null,
+  "submission": null,
+  "vulnerabilities": [
+    {
+      "package": {
+        "ecosystem": "go",
+        "name": "github.com/open-wander/ramble"
+      },
+      "vulnerable_version_range": "<= 0.6.0",
+      "patched_versions": "0.6.1",
+      "vulnerable_functions": [
+
+      ]
+    }
+  ],
+  "cvss_severities": {
+    "cvss_v3": {
+      "vector_string": null,
+      "score": null
+    },
+    "cvss_v4": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  "cwes": [
+    {
+      "cwe_id": "CWE-863",
+      "name": "Incorrect Authorization"
+    }
+  ],
+  "cwe_ids": [
+    "CWE-863"
+  ],
+  "credits": [
+
+  ],
+  "credits_detailed": [
+
+  ],
+  "collaborating_users": null,
+  "collaborating_teams": null,
+  "private_fork": null,
+  "comments": 0,
+  "cvss": {
+    "vector_string": null,
+    "score": null
+  }
+}

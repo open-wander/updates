@@ -49,10 +49,29 @@
   cover as "does not parse".
 - PRD fixed: US-001 said an invalid URL is logged without a link; the client
   rules in docs/product-file.md ignore the file or drop the entry instead.
-- For consumers: Ramble's go directive (1.26.1) must move to 1.27 to import the
-  package. jsonschema (tests only) appears in consumers' go.sum but is not built.
+- For consumers: Ramble is already on go 1.27.2 and logs with log/slog (a
+  stale local checkout suggested 1.26.1 and zerolog). jsonschema (tests only) appears in consumers' go.sum but is not built.
 - No new dependencies. Jitter uses crypto/rand (no gosec G404, no #nosec).
 - PATTERN: http - copy the caller's http.Client and set Timeout and
   CheckRedirect on the copy, so the guarantees hold whatever client is passed.
 - PATTERN: logging - return structured notices with ordered fields; each
   product logs them with its own logger.
+
+## 2026-12-04 - Task 2.1: generator library
+
+- Files: generator/{generator,config,ranges,marker,marshal}.go and tests,
+  generator/testdata (saved copies of published Ramble and Wander data),
+  internal/schematest (schema compile helper shared with productfile).
+- Advisor plan: PROCEED with fixed answers: encoding/json/v2 for GitHub input
+  (unknown members ignored), Configs keyed to productfile.Products(), errors
+  joined with errors.Join and naming the advisory ID without echoing values.
+- Rules beyond the task, accepted by the orchestrator: a published advisory
+  with no entry for the product's package and no `Components: none` fails the
+  run; release and advisory URLs must be on the product's own repository.
+- docs/product-file.md updated: patched_versions is a single version (a list
+  fails the run); `>= X, <= Y` is a supported form; the no-entry rule.
+- Advisor review: MINOR. Open: a repeated ghsa_id in the input would give
+  duplicate entries (GitHub does not return duplicates); the one-line schema
+  helper in generator could move to internal/schematest.
+- PATTERN: errors - errors.Join with fatal (nil file) and non-fatal (file plus
+  error) problems lets the command show what it built and still fail the run.

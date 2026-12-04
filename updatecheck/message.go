@@ -15,7 +15,7 @@ type Field struct {
 }
 
 // KV flattens fields into the alternating key and value arguments hclog takes.
-// A zerolog caller loops over the fields with Str instead.
+// Other loggers, such as log/slog, take the fields as key and value pairs in order.
 func KV(fields []Field) []any {
 	kv := make([]any, 0, 2*len(fields))
 	for _, f := range fields {
