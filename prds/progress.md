@@ -8,3 +8,27 @@
   repository must be public before go-live).
 - Out of scope here: the Wander agent side (open-wander/wander), DNS,
   publishing the privacy notice on the website, v2 items.
+
+## 2026-12-04 - Task 1.1: module, CI and productfile package
+
+- Files: go.mod, go.sum, .go-version, .gitignore, Makefile, .github/workflows/ci.yml,
+  productfile/{productfile,validate}.go, tests, 34 fixtures in productfile/testdata.
+- Advisor plan: REVISE. ValidateAdvisory takes the product (it checks the
+  per-product component list). Parse uses encoding/json/v2 with
+  RejectUnknownMembers plus a jsontext pass that rejects null, because json v1
+  accepts case variants, duplicate keys and null, all of which the schema
+  rejects. Optional strings are *string so a present empty string is rejected.
+- Advisor review: MINOR. Fixed by the orchestrator: .gitignore had Python
+  entries copied from wander; the conformance table now also fails on a note
+  attached to a row where the validators agree; type comment name.
+- Note: the duplicate-key fixture expects the schema validator to accept
+  (santhosh-tekuri/jsonschema decodes last-wins). An upgrade could flip it; the
+  test would then fail loudly.
+- Dependencies: santhosh-tekuri/jsonschema/v6 v6.0.3 (Apache-2.0, tests only),
+  golang.org/x/text (BSD-3-Clause, indirect). Runtime is standard library only.
+- PATTERN: decoding - strict json/v2 decode plus a null-rejecting jsontext pass
+  keeps Go in agreement with the JSON Schema.
+- PATTERN: errors - validation errors name the field and never echo untrusted
+  values; decoder errors are replaced with a generic message.
+- PATTERN: tests - conformance rows where Go is stricter than the schema carry
+  an explicit note, and every testdata file must appear in the table.
