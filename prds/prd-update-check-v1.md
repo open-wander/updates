@@ -1,5 +1,7 @@
 # PRD: Wander Update Check v1
 
+This PRD covers the Wander agent, the update service and the generator. The parts every product shares (the product file, the client rules and the components marker) are specified in [docs/product-file.md](../docs/product-file.md); other products such as Ramble need only that document.
+
 ## 1. Introduction and Overview
 
 Wander still carries Nomad's `go-checkpoint` integration. It is off by default (`disable_update_check = true`), and when it is turned on it calls `checkpoint-api.hashicorp.com`, which does not serve the product `wander`. The library has that host hard-coded, so it cannot be pointed anywhere else.
@@ -52,8 +54,8 @@ The agent side lives in this repository and imports the shared client package fr
 - [ ] The request is `POST https://updates.openwander.org/v1/check` with the body in section 6.1 and `User-Agent: Wander/<version>`.
 - [ ] The outbound client uses a 10-second timeout, follows no redirects and reads at most 16 KiB of response.
 - [ ] When `latest` is newer than the running version, the agent logs one line: running version, latest version and release notes URL.
-- [ ] When the running version is in the affected range of any advisory in the reply (at or above `introduced`, below `fixed`), the agent logs one warn line per advisory: its ID, the fixed version and its URL. A version two or more releases behind still matches every advisory it is affected by.
-- [ ] The release notes URL is used only when it is `https` on `updates.openwander.org`, `openwander.org` or `github.com/open-wander`. Otherwise the agent logs the versions without a link.
+- [ ] When the running version is in the affected range of any advisory in the reply (by the matching rule in `docs/product-file.md`, which also covers an advisory with no fixed release yet), the agent logs one warn line per advisory: its ID, the fixed version and its URL. A version two or more releases behind still matches every advisory it is affected by.
+- [ ] Every URL in the reply must be `https` on `github.com/open-wander`, as in `docs/product-file.md`. Otherwise the agent logs the versions without a link.
 - [ ] A failed check is logged once at debug level and never affects startup, leadership, scheduling or the API.
 - [ ] The agent never downloads, installs or runs anything.
 - [ ] Version comparison uses the semantic-version library already in the repository.
@@ -144,7 +146,6 @@ The agent side lives in this repository and imports the shared client package fr
 **Acceptance Criteria:**
 
 - [ ] The service repository builds a container image in CI and holds a Wander job specification.
-- [ ] The database connection string comes from the cluster's secrets mechanism, through the environment only, and is never logged.
 - [ ] Storage is one SQLite file on a dynamic host volume. The job runs one instance; a second instance is refused by the volume's single-writer access mode.
 - [ ] `/healthz` answers without touching the database.
 - [ ] Database tests run against a temporary SQLite file in CI.
@@ -276,7 +277,7 @@ v1 shows how many clusters run Wander and on which leader versions, and how many
 
 1. Should an agent running as both server and client send `server`, or a third value `both`?
 2. Which entity name and contact address does the privacy notice use for the Open Wander project?
-3. Which repository name does the service use?
+3. Resolved 2026-12-04: the repository is `open-wander/updates`.
 
 ## References
 

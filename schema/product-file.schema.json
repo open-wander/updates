@@ -4,19 +4,35 @@
   "title": "Open Wander product file, v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["product", "latest", "release_notes_url", "advisories"],
+  "required": [
+    "product",
+    "latest",
+    "release_notes_url",
+    "advisories"
+  ],
   "properties": {
     "product": {
       "type": "string",
-      "enum": ["wander", "ramble"]
+      "enum": [
+        "wander",
+        "ramble"
+      ]
     },
-    "latest": { "$ref": "#/$defs/version" },
-    "release_notes_url": { "$ref": "#/$defs/url" },
-    "min_supported": { "$ref": "#/$defs/version" },
+    "latest": {
+      "$ref": "#/$defs/version"
+    },
+    "release_notes_url": {
+      "$ref": "#/$defs/url"
+    },
+    "min_supported": {
+      "$ref": "#/$defs/version"
+    },
     "advisories": {
       "type": "array",
       "maxItems": 64,
-      "items": { "$ref": "#/$defs/advisory" }
+      "items": {
+        "$ref": "#/$defs/advisory"
+      }
     }
   },
   "$defs": {
@@ -34,17 +50,31 @@
     "advisory": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "introduced", "fixed", "severity", "url"],
+      "required": [
+        "id",
+        "introduced",
+        "severity",
+        "url"
+      ],
       "properties": {
         "id": {
           "type": "string",
           "pattern": "^GHSA(-[23456789cfghjmpqrvwx]{4}){3}$"
         },
-        "introduced": { "$ref": "#/$defs/version" },
-        "fixed": { "$ref": "#/$defs/version" },
+        "introduced": {
+          "$ref": "#/$defs/version"
+        },
+        "fixed": {
+          "$ref": "#/$defs/version"
+        },
         "severity": {
           "type": "string",
-          "enum": ["low", "medium", "high", "critical"]
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
         },
         "components": {
           "type": "array",
@@ -52,10 +82,16 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "enum": ["cli", "server", "client"]
+            "enum": [
+              "cli",
+              "server",
+              "client"
+            ]
           }
         },
-        "url": { "$ref": "#/$defs/url" }
+        "url": {
+          "$ref": "#/$defs/url"
+        }
       }
     }
   }
