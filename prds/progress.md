@@ -217,3 +217,39 @@
 - Phase 5 added with 4 tasks. Open in planning: metric shape (product label
   recommended) and the Ramble ID opt-out name, to agree with the Ramble
   session.
+
+## 2026-12-04 - Task 5.1: product column
+
+- Migration 2 (append-only) rebuilds seen, agents and daily_counts inside the
+  migrate transaction; STRICT kept; cluster tables untouched.
+- TestOpenUpgradesV010Database builds a v0.1.0 database from migrations[0]
+  with rows in all six tables and upgrades it.
+- Record validates product against productfile.Components (fixed error text)
+  and writes no cluster rows for non-wander checks.
+- Advisor review: MINOR. Fixed: dead assignment in the upgrade test; product
+  check uses the map instead of allocating Products() per call. Note for 5.2:
+  set the product from the route, no new "wander" literals.
+
+## 2026-12-04 - Tasks 5.2 and 5.3: Ramble route and metrics
+
+- 5.2: serveCheck shared by checkLegacy and checkProduct; clusterRole table
+  ({"wander": "server"}) with a drift test against productfile.Components;
+  caps map per product with TestEveryProductHasCaps. Review PASS.
+- 5.3: Ramble families written after updates_product_file_loaded; all
+  queries run before any write, so a failure is a clean 500. Review PASS.
+- PATTERN: [workflow] the two tasks ran at the same time in one checkout;
+  each saw the other's half-done files. Run dependent tasks in separate
+  workflow calls or confirm the script runs them in sequence.
+
+## 2026-12-04 - Task 5.4: client and docs
+
+- Done by the orchestrator directly (small): CheckProduct with tests written
+  first (request path and body, unknown product sends nothing and is not
+  echoed, reply must match the product). Check kept for /v1/check.
+- Runbook: back up before a version that changes the schema; rollback across
+  a schema change needs a restore, because an older version refuses a newer
+  schema.
+
+## 2026-12-04 - Phase 5 complete
+
+- PRD moved to prds/done/. The Ramble side is built in open-wander/ramble.

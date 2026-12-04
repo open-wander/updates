@@ -8,9 +8,11 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/open-wander/updates/internal/semver"
+	"github.com/open-wander/updates/productfile"
 )
 
 const maxCheckBody = 1024
@@ -34,7 +36,34 @@ type checkRequest struct {
 	ClusterID  *string `json:"cluster_id"`
 }
 
-func (s *Server) check(w http.ResponseWriter, r *http.Request) {
+// legacyCheckProduct is the product the route that predates per-product
+// checks (/v1/check) answers for.
+const legacyCheckProduct = "wander"
+
+// clusterRole names, per product, the one role whose checks may carry a
+// cluster ID. Only Wander servers report clusters; every other product
+// refuses cluster_id outright so a check can never link installs.
+var clusterRole = map[string]string{"wander": "server"}
+
+func (s *Server) checkLegacy(w http.ResponseWriter, r *http.Request) {
+	s.serveCheck(w, r, legacyCheckProduct)
+}
+
+// checkProduct answers 404 before looking at the body, so an unknown product
+// gets the same fixed reply whatever was sent. The path value is only ever
+// used as a lookup key, never written anywhere.
+func (s *Server) checkProduct(w http.ResponseWriter, r *http.Request) {
+	product := r.PathValue("product")
+	if _, ok := productfile.Components[product]; !ok {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	s.serveCheck(w, r, product)
+}
+
+// serveCheck handles a check for product, which must be a key of
+// productfile.Components.
+func (s *Server) serveCheck(w http.ResponseWriter, r *http.Request, product string) {
 	if !jsonContentType(r.Header.Get("Content-Type")) {
 		http.Error(w, msgBadMedia, http.StatusUnsupportedMediaType)
 		return
@@ -49,12 +78,13 @@ func (s *Server) check(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, msgBadRequest, http.StatusBadRequest)
 		return
 	}
-	c, ok := parseCheck(body)
+	c, ok := parseCheck(product, body)
 	if !ok {
 		http.Error(w, msgBadRequest, http.StatusBadRequest)
 		return
 	}
-	e, ok := s.products.Get("wander")
+	c.Product = product
+	e, ok := s.products.Get(product)
 	if !ok {
 		http.Error(w, msgUnavailable, http.StatusServiceUnavailable)
 		return
@@ -72,10 +102,16 @@ func (s *Server) count(r *http.Request, c Check) {
 	}
 	// One clock read: the caps and Check.Day must agree on the day.
 	c.Day = s.now().UTC().Format(time.DateOnly)
-	ok, hit, first := s.caps.admit(c.Day, c.Version)
+	caps := s.caps[c.Product]
+	if caps == nil {
+		return
+	}
+	ok, hit, first := caps.admit(c.Day, c.Version)
 	if !ok {
 		if first {
-			s.logger.Warn("daily cap reached", "cap", hit)
+			// Product names are not personal data and c.Product is always a
+			// validated key.
+			s.logger.Warn("daily cap reached", "product", c.Product, "cap", hit)
 		}
 		return
 	}
@@ -118,7 +154,7 @@ func equalFoldASCII(a, b string) bool {
 // already rejects duplicate names, trailing data, invalid UTF-8 and case
 // variants; null is refused first because it would otherwise look like an
 // absent member.
-func parseCheck(body []byte) (Check, bool) {
+func parseCheck(product string, body []byte) (Check, bool) {
 	if hasNull(body) {
 		return Check{}, false
 	}
@@ -146,9 +182,7 @@ func parseCheck(body []byte) (Check, bool) {
 	default:
 		return Check{}, false
 	}
-	switch req.Role {
-	case "server", "client":
-	default:
+	if !slices.Contains(productfile.Components[product], req.Role) {
 		return Check{}, false
 	}
 	c := Check{Version: v, OS: req.OS, Arch: req.Arch, Role: req.Role}
@@ -159,7 +193,7 @@ func parseCheck(body []byte) (Check, bool) {
 		c.InstanceID = *req.InstanceID
 	}
 	if req.ClusterID != nil {
-		if req.Role != "server" || !isID(*req.ClusterID) {
+		if want := clusterRole[product]; want == "" || req.Role != want || !isID(*req.ClusterID) {
 			return Check{}, false
 		}
 		c.ClusterID = *req.ClusterID

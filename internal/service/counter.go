@@ -9,12 +9,13 @@ import (
 // the only time value: the UTC date, never a timestamp.
 type Check struct {
 	Day        string // UTC, YYYY-MM-DD
+	Product    string // "wander" or "ramble"
 	Version    string // leading "v" removed, strict semver
 	OS         string
 	Arch       string
 	Role       string
 	InstanceID string // empty when the agent sent none
-	ClusterID  string // empty when absent; only ever set with Role "server"
+	ClusterID  string // empty when absent; only ever set with Role "server" and Product "wander"
 }
 
 // Counter records checks. Record must be safe for concurrent use.

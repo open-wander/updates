@@ -20,30 +20,38 @@ import (
 
 // Counts is the read side of the counts database.
 type Counts interface {
-	AgentsOnDay(context.Context, string) ([]counts.AgentCount, error)
+	AgentsOnDay(context.Context, string, string) ([]counts.AgentCount, error)
 	ClustersOnDay(context.Context, string) ([]counts.ClusterCount, error)
-	ActiveAgents(context.Context, time.Time) ([]counts.AgentCount, error)
+	ActiveAgents(context.Context, string, time.Time) ([]counts.AgentCount, error)
 	ActiveClusters(context.Context, time.Time) ([]counts.ClusterCount, error)
 }
 
 // NoCounts is a Counts with no data, for a service run with counting off. The
-// handler then serves every family with no samples (the _all totals read 0)
-// next to updates_product_file_loaded.
+// handler then serves every family, the per-product ones included, with no
+// samples (the _all totals read 0) next to updates_product_file_loaded.
 type NoCounts struct{}
 
-func (NoCounts) AgentsOnDay(context.Context, string) ([]counts.AgentCount, error) { return nil, nil }
+func (NoCounts) AgentsOnDay(context.Context, string, string) ([]counts.AgentCount, error) {
+	return nil, nil
+}
 
 func (NoCounts) ClustersOnDay(context.Context, string) ([]counts.ClusterCount, error) {
 	return nil, nil
 }
 
-func (NoCounts) ActiveAgents(context.Context, time.Time) ([]counts.AgentCount, error) {
+func (NoCounts) ActiveAgents(context.Context, string, time.Time) ([]counts.AgentCount, error) {
 	return nil, nil
 }
 
 func (NoCounts) ActiveClusters(context.Context, time.Time) ([]counts.ClusterCount, error) {
 	return nil, nil
 }
+
+// unprefixedProduct is the product whose series carry no product name. Its
+// series existed before products were counted, and adding a label would change
+// their identity and break alerts. Every other product gets parallel
+// updates_<product>_* families.
+const unprefixedProduct = "wander"
 
 const contentType = "text/plain; version=0.0.4; charset=utf-8"
 
@@ -93,7 +101,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h *handler) render(ctx context.Context) ([]byte, error) {
 	now := h.now().UTC()
 	yesterday := now.AddDate(0, 0, -1).Format(time.DateOnly)
-	agentsDay, err := h.counts.AgentsOnDay(ctx, yesterday)
+	agentsDay, err := h.counts.AgentsOnDay(ctx, unprefixedProduct, yesterday)
 	if err != nil {
 		return nil, err
 	}
@@ -101,9 +109,30 @@ func (h *handler) render(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	agentsActive, err := h.counts.ActiveAgents(ctx, now)
+	agentsActive, err := h.counts.ActiveAgents(ctx, unprefixedProduct, now)
 	if err != nil {
 		return nil, err
+	}
+	// Run every query before writing anything, so any failure gives a clean
+	// 500.
+	type productCounts struct {
+		name        string
+		day, active []counts.AgentCount
+	}
+	var others []productCounts
+	for _, p := range productfile.Products() {
+		if p == unprefixedProduct {
+			continue
+		}
+		day, err := h.counts.AgentsOnDay(ctx, p, yesterday)
+		if err != nil {
+			return nil, err
+		}
+		active, err := h.counts.ActiveAgents(ctx, p, now)
+		if err != nil {
+			return nil, err
+		}
+		others = append(others, productCounts{p, day, active})
 	}
 	clustersActive, err := h.counts.ActiveClusters(ctx, now)
 	if err != nil {
@@ -147,7 +176,28 @@ func (h *handler) render(ctx context.Context) ([]byte, error) {
 		loaded = append(loaded, series{labels: []label{{"product", p}}, value: v})
 	}
 	family(&buf, "updates_product_file_loaded", "Whether the product file has a good copy (1) or not (0).", loaded)
+
+	// After updates_product_file_loaded, so the existing output stays an
+	// unbroken prefix.
+	for _, o := range others {
+		titled := strings.ToUpper(o.name[:1]) + o.name[1:]
+		agentFamilies(&buf, "updates_"+o.name+"_", titled, o.day, o.active)
+	}
 	return buf.Bytes(), nil
+}
+
+// agentFamilies writes the six agent families of a product other than the
+// unprefixed one. Only the product name differs from the Wander families.
+func agentFamilies(buf *bytes.Buffer, prefix, title string, day, active []counts.AgentCount) {
+	seen := func(a counts.AgentCount) int64 { return a.Agents }
+	fresh := func(a counts.AgentCount) int64 { return a.NewAgents }
+	agentSeen, agentNew, agentAct := agentSeries(day, seen), agentSeries(day, fresh), agentSeries(active, seen)
+	family(buf, prefix+"agents_seen_yesterday", title+" agents seen on the last completed UTC day.", agentSeen)
+	family(buf, prefix+"agents_new_yesterday", title+" agents first seen on the last completed UTC day.", agentNew)
+	family(buf, prefix+"agents_active_30d", title+" agents last seen on or after the day 30 days before today, by latest attributes.", agentAct)
+	family(buf, prefix+"agents_seen_yesterday_all", "Sum over versions of "+title+" agents seen on the last completed UTC day; an agent seen under two versions counts twice.", total(agentSeen))
+	family(buf, prefix+"agents_new_yesterday_all", "Sum over versions of "+title+" agents first seen on the last completed UTC day; an agent seen under two versions counts twice.", total(agentNew))
+	family(buf, prefix+"agents_active_30d_all", "Distinct "+title+" agents last seen on or after the day 30 days before today.", total(agentAct))
 }
 
 type label struct{ name, value string }

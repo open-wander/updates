@@ -24,7 +24,7 @@ func TestRollupComputesCountsAndDeletesSourceRows(t *testing.T) {
 	if err := d.Rollup(t.Context(), at("2026-03-03 10:00:00")); err != nil {
 		t.Fatal(err)
 	}
-	got1, _ := d.AgentsOnDay(t.Context(), "2026-03-01")
+	got1, _ := d.AgentsOnDay(t.Context(), "wander", "2026-03-01")
 	want1 := []AgentCount{
 		{"1.0.0", "linux", "amd64", "server", 3, 3},
 		{"1.1.0", "linux", "amd64", "server", 1, 1},
@@ -32,7 +32,7 @@ func TestRollupComputesCountsAndDeletesSourceRows(t *testing.T) {
 	if !equal(got1, want1) {
 		t.Errorf("day 1 agents: %+v", got1)
 	}
-	got2, _ := d.AgentsOnDay(t.Context(), "2026-03-02")
+	got2, _ := d.AgentsOnDay(t.Context(), "wander", "2026-03-02")
 	if want := []AgentCount{{"1.1.0", "linux", "amd64", "server", 2, 1}}; !equal(got2, want) {
 		t.Errorf("day 2 agents: %+v", got2)
 	}
@@ -78,7 +78,7 @@ func TestRollupIsIdempotent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, _ := d.AgentsOnDay(t.Context(), "2026-03-01")
+	got, _ := d.AgentsOnDay(t.Context(), "wander", "2026-03-01")
 	if want := []AgentCount{{"1.0.0", "linux", "amd64", "server", 1, 1}}; !equal(got, want) {
 		t.Errorf("%+v", got)
 	}
@@ -95,7 +95,7 @@ func TestRollupAddsLateRows(t *testing.T) {
 	if err := d.Rollup(t.Context(), now); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := d.AgentsOnDay(t.Context(), "2026-03-01")
+	got, _ := d.AgentsOnDay(t.Context(), "wander", "2026-03-01")
 	if want := []AgentCount{{"1.0.0", "linux", "amd64", "server", 2, 2}}; !equal(got, want) {
 		t.Errorf("%+v", got)
 	}
@@ -157,9 +157,9 @@ func TestRetentionBoundaries(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			must(`INSERT INTO agents VALUES ('a', ?, ?, '1.0.0', 'linux', 'amd64', 'server')`, tt.lastSeen, tt.lastSeen)
+			must(`INSERT INTO agents VALUES ('wander', 'a', ?, ?, '1.0.0', 'linux', 'amd64', 'server')`, tt.lastSeen, tt.lastSeen)
 			must(`INSERT INTO clusters VALUES ('c', ?, ?, '1.0.0')`, tt.lastSeen, tt.lastSeen)
-			must(`INSERT INTO daily_counts VALUES (?, '1.0.0', 'linux', 'amd64', 'server', 1, 0)`, tt.countDay)
+			must(`INSERT INTO daily_counts VALUES (?, 'wander', '1.0.0', 'linux', 'amd64', 'server', 1, 0)`, tt.countDay)
 			must(`INSERT INTO cluster_daily_counts VALUES (?, '1.0.0', 1, 0)`, tt.countDay)
 			if err := d.Rollup(ctx, at(tt.now)); err != nil {
 				t.Fatal(err)
@@ -210,7 +210,7 @@ func TestRollupKeepsAgentsRowsForNewCountAfterLongOutage(t *testing.T) {
 	if err := d.Rollup(t.Context(), at("2026-04-01 00:00:00")); err != nil {
 		t.Fatal(err)
 	}
-	got, _ := d.AgentsOnDay(t.Context(), "2026-01-01")
+	got, _ := d.AgentsOnDay(t.Context(), "wander", "2026-01-01")
 	if len(got) != 1 || got[0].NewAgents != 1 {
 		t.Errorf("%+v", got)
 	}
@@ -263,5 +263,57 @@ func TestRunLogsClassOnly(t *testing.T) {
 	out := buf.String()
 	if !strings.Contains(out, `"msg":"rollup failed"`) || !strings.Contains(out, `"class":"store"`) || strings.Contains(out, "closed") {
 		t.Errorf("log: %s", out)
+	}
+}
+
+func TestRollupSplitsByProduct(t *testing.T) {
+	d, _ := openTemp(t)
+	// X is first seen as wander on day 1 and first seen as ramble on day 2, so
+	// ramble's new_agents on day 2 must be 1 even though a wander X exists.
+	mustRecord(t, d, chkProduct("wander", "2026-03-01", "X", "", "1.0.0"))
+	mustRecord(t, d, chkProduct("wander", "2026-03-02", "X", "", "1.0.0"))
+	mustRecord(t, d, chkProduct("ramble", "2026-03-02", "X", "", "0.1.0"))
+	mustRecord(t, d, chkProduct("ramble", "2026-03-02", "Y", "", "0.1.0"))
+	if err := d.Rollup(t.Context(), at("2026-03-03 10:00:00")); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		product, day string
+		want         []AgentCount
+	}{
+		{"wander", "2026-03-01", []AgentCount{{"1.0.0", "linux", "amd64", "server", 1, 1}}},
+		{"wander", "2026-03-02", []AgentCount{{"1.0.0", "linux", "amd64", "server", 1, 0}}},
+		{"ramble", "2026-03-01", nil},
+		{"ramble", "2026-03-02", []AgentCount{{"0.1.0", "linux", "amd64", "server", 2, 2}}},
+	}
+	for _, tt := range tests {
+		got, err := d.AgentsOnDay(t.Context(), tt.product, tt.day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !equal(got, tt.want) {
+			t.Errorf("%s %s: %+v, want %+v", tt.product, tt.day, got, tt.want)
+		}
+	}
+	if n := count(t, d, `SELECT COUNT(*) FROM seen`); n != 0 {
+		t.Errorf("%d seen rows remain", n)
+	}
+}
+
+func TestRetentionIsPerProduct(t *testing.T) {
+	d, _ := openTemp(t)
+	mustRecord(t, d, chkProduct("wander", "2026-06-10", "a", "", "1.0.0"))
+	mustRecord(t, d, chkProduct("ramble", "2026-05-01", "a", "", "0.1.0")) // 45 days old
+	if err := d.Rollup(t.Context(), at("2026-06-15 00:00:00")); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, d, `SELECT COUNT(*) FROM agents WHERE product = 'wander'`); n != 1 {
+		t.Errorf("wander agents %d", n)
+	}
+	if n := count(t, d, `SELECT COUNT(*) FROM agents WHERE product = 'ramble'`); n != 0 {
+		t.Errorf("ramble agents %d", n)
+	}
+	if n := count(t, d, `SELECT COUNT(*) FROM daily_counts WHERE product = 'ramble'`); n != 1 {
+		t.Errorf("ramble daily counts %d", n)
 	}
 }

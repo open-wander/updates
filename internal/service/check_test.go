@@ -5,9 +5,12 @@ import (
 	"context"
 	"errors"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/open-wander/updates/productfile"
 )
 
 const (
@@ -22,21 +25,21 @@ func TestCheckValid(t *testing.T) {
 		want []Check // empty means answered but not counted
 	}{
 		{"server with both ids", `{"version":"1.2.3","os":"linux","arch":"amd64","role":"server","instance_id":"` + idA + `","cluster_id":"` + idB + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3", OS: "linux", Arch: "amd64", Role: "server", InstanceID: idA, ClusterID: idB}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3", OS: "linux", Arch: "amd64", Role: "server", InstanceID: idA, ClusterID: idB}}},
 		{"server with instance only", `{"version":"1.2.3","os":"darwin","arch":"arm64","role":"server","instance_id":"` + idA + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3", OS: "darwin", Arch: "arm64", Role: "server", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3", OS: "darwin", Arch: "arm64", Role: "server", InstanceID: idA}}},
 		{"server with cluster only", `{"version":"1.2.3","os":"linux","arch":"amd64","role":"server","cluster_id":"` + idB + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3", OS: "linux", Arch: "amd64", Role: "server", ClusterID: idB}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3", OS: "linux", Arch: "amd64", Role: "server", ClusterID: idB}}},
 		{"server without ids is not counted", `{"version":"1.2.3","os":"linux","arch":"amd64","role":"server"}`, nil},
 		{"client with instance", `{"version":"1.2.3","os":"windows","arch":"arm","role":"client","instance_id":"` + idA + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3", OS: "windows", Arch: "arm", Role: "client", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3", OS: "windows", Arch: "arm", Role: "client", InstanceID: idA}}},
 		{"client without ids is not counted", `{"version":"1.2.3","os":"freebsd","arch":"other","role":"client"}`, nil},
 		{"leading v removed", `{"version":"v1.2.3-rc.1","os":"other","arch":"amd64","role":"client","instance_id":"` + idA + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.2.3-rc.1", OS: "other", Arch: "amd64", Role: "client", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.2.3-rc.1", OS: "other", Arch: "amd64", Role: "client", InstanceID: idA}}},
 		{"member order is free", `{"role":"client","arch":"amd64","os":"linux","instance_id":"` + idA + `","version":"0.0.1"}`,
-			[]Check{{Day: "2026-03-04", Version: "0.0.1", OS: "linux", Arch: "amd64", Role: "client", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "0.0.1", OS: "linux", Arch: "amd64", Role: "client", InstanceID: idA}}},
 		{"64 character version", `{"version":"1.0.0-` + strings.Repeat("a", 58) + `","os":"linux","arch":"amd64","role":"client","instance_id":"` + idA + `"}`,
-			[]Check{{Day: "2026-03-04", Version: "1.0.0-" + strings.Repeat("a", 58), OS: "linux", Arch: "amd64", Role: "client", InstanceID: idA}}},
+			[]Check{{Day: "2026-03-04", Product: "wander", Version: "1.0.0-" + strings.Repeat("a", 58), OS: "linux", Arch: "amd64", Role: "client", InstanceID: idA}}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -246,26 +249,237 @@ func TestCountErrorClass(t *testing.T) {
 
 func TestCheckLogsNeverContainRequestData(t *testing.T) {
 	const ver = "7.7.7-zqxleak"
+	for _, tc := range []struct{ name, product, path, role, cluster string }{
+		{"legacy route", "wander", "/v1/check", "server", `,"cluster_id":"` + idB + `"`},
+		{"wander route", "wander", "/v1/wander/check", "server", `,"cluster_id":"` + idB + `"`},
+		{"ramble route", "ramble", "/v1/ramble/check", "cli", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newCheckRig(t)
+			r.srv.caps[tc.product].maxRequests = 1
+			body := func(v, inst string) string {
+				return `{"version":"` + v + `","os":"linux","arch":"amd64","role":"` + tc.role + `","instance_id":"` + inst + `"` + tc.cluster + `}`
+			}
+			post := func(ct, b string) { postCheckTo(r.h, tc.path, ct, b) }
+			post("application/json", body(ver, idA))                  // valid
+			post("application/json", body("v"+ver, idA))              // over cap
+			post("application/json", body(ver, strings.ToUpper(idA))) // invalid
+			post("application/json", body(ver+"+x", idA))             // invalid
+			post("text/plain", body(ver, idA))                        // invalid
+			r.counter.err = errors.New(ver + idA + idB)
+			r.srv.caps[tc.product].maxRequests = 1_000_000
+			post("application/json", body(ver, idA)) // failure
+			out := r.logs.String()
+			if out == "" {
+				t.Fatal("expected cap and failure log lines")
+			}
+			for _, s := range []string{ver, "zqxleak", idA, idB, strings.ToUpper(idA), strings.ToUpper(idB), "v" + ver} {
+				if strings.Contains(out, s) {
+					t.Errorf("log contains %q: %s", s, out)
+				}
+			}
+		})
+	}
+}
+
+func checkBody(role, extra string) string {
+	return `{"version":"1.0.0","os":"linux","arch":"amd64","role":"` + role + `"` + extra + `}`
+}
+
+func TestRambleCheckValid(t *testing.T) {
+	tests := []struct {
+		name, body string
+		want       []Check
+	}{
+		{"cli with instance", checkBody("cli", `,"instance_id":"`+idA+`"`),
+			[]Check{{Day: "2026-03-04", Product: "ramble", Version: "1.0.0", OS: "linux", Arch: "amd64", Role: "cli", InstanceID: idA}}},
+		{"server with instance", checkBody("server", `,"instance_id":"`+idA+`"`),
+			[]Check{{Day: "2026-03-04", Product: "ramble", Version: "1.0.0", OS: "linux", Arch: "amd64", Role: "server", InstanceID: idA}}},
+		{"cli without id is not counted", checkBody("cli", ""), nil},
+		{"server without id is not counted", checkBody("server", ""), nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newCheckRig(t)
+			rec := postCheckTo(r.h, "/v1/ramble/check", "application/json", tc.body)
+			if rec.Code != 200 || rec.Body.String() != rambleJSON {
+				t.Fatalf("status %d body %q", rec.Code, rec.Body.String())
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+				t.Errorf("cache control %q", got)
+			}
+			got := r.counter.all()
+			if len(got) != len(tc.want) {
+				t.Fatalf("counted %v, want %v", got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] || got[i].ClusterID != "" {
+					t.Errorf("check %d = %+v, want %+v", i, got[i], tc.want[i])
+				}
+			}
+		})
+	}
+}
+
+func TestRambleCheckInvalid(t *testing.T) {
+	inst := `,"instance_id":"` + idA + `"`
+	tests := []struct{ name, path, body string }{
+		{"client role", "/v1/ramble/check", checkBody("client", inst)},
+		{"cluster with server", "/v1/ramble/check", checkBody("server", `,"cluster_id":"`+idB+`"`)},
+		{"cluster with cli", "/v1/ramble/check", checkBody("cli", `,"cluster_id":"`+idB+`"`)},
+		{"cluster with both ids", "/v1/ramble/check", checkBody("server", inst+`,"cluster_id":"`+idB+`"`)},
+		{"invalid cluster", "/v1/ramble/check", checkBody("server", `,"cluster_id":"zz"`)},
+		{"empty cluster", "/v1/ramble/check", checkBody("cli", `,"cluster_id":""`)},
+		{"unknown member product", "/v1/ramble/check", checkBody("cli", `,"product":"ramble"`)},
+		{"unknown member cluster", "/v1/ramble/check", checkBody("cli", `,"cluster":"x"`)},
+		{"unknown member", "/v1/ramble/check", checkBody("cli", `,"extra":1`)},
+		{"uppercase id", "/v1/ramble/check", checkBody("cli", `,"instance_id":"`+strings.ToUpper(idA)+`"`)},
+		{"short id", "/v1/ramble/check", checkBody("cli", `,"instance_id":"`+idA[:31]+`"`)},
+		{"bad id", "/v1/ramble/check", checkBody("cli", `,"instance_id":"nope"`)},
+		{"null id", "/v1/ramble/check", checkBody("cli", `,"instance_id":null`)},
+		{"null body", "/v1/ramble/check", `null`},
+		{"wander cli on legacy route", "/v1/check", checkBody("cli", inst)},
+		{"wander cli on wander route", "/v1/wander/check", checkBody("cli", inst)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newCheckRig(t)
+			rec := postCheckTo(r.h, tc.path, "application/json", tc.body)
+			if rec.Code != 400 || rec.Body.String() != "bad request\n" {
+				t.Fatalf("status %d body %q", rec.Code, rec.Body.String())
+			}
+			if len(r.counter.all()) != 0 || r.logs.String() != "" {
+				t.Error("refusal counted or logged")
+			}
+		})
+	}
+}
+
+// The two Wander routes must run the same code, so every outcome is compared.
+func TestCheckAliasParity(t *testing.T) {
+	tests := []struct{ name, ct, body string }{
+		{"server both ids", "application/json", checkBody("server", `,"instance_id":"`+idA+`","cluster_id":"`+idB+`"`)},
+		{"server cluster only", "application/json", checkBody("server", `,"cluster_id":"`+idB+`"`)},
+		{"client instance", "application/json", checkBody("client", `,"instance_id":"`+idA+`"`)},
+		{"client no id", "application/json", checkBody("client", "")},
+		{"client cluster", "application/json", checkBody("client", `,"cluster_id":"`+idB+`"`)},
+		{"cli role", "application/json", checkBody("cli", "")},
+		{"unknown member", "application/json", checkBody("client", `,"x":1`)},
+		{"null", "application/json", `null`},
+		{"bad type", "text/plain", checkBody("client", "")},
+		{"no type", "", checkBody("client", "")},
+		{"oversize", "application/json", checkBody("client", "") + strings.Repeat(" ", 1100)},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := newCheckRig(t), newCheckRig(t)
+			ra := postCheckTo(a.h, "/v1/check", tc.ct, tc.body)
+			rb := postCheckTo(b.h, "/v1/wander/check", tc.ct, tc.body)
+			if ra.Code != rb.Code || !bytes.Equal(ra.Body.Bytes(), rb.Body.Bytes()) {
+				t.Fatalf("legacy %d %q, alias %d %q", ra.Code, ra.Body.String(), rb.Code, rb.Body.String())
+			}
+			for _, h := range []string{"Content-Type", "Cache-Control"} {
+				if ra.Header().Get(h) != rb.Header().Get(h) {
+					t.Errorf("%s differs: %q vs %q", h, ra.Header().Get(h), rb.Header().Get(h))
+				}
+			}
+			ca, cb := a.counter.all(), b.counter.all()
+			if len(ca) != len(cb) {
+				t.Fatalf("counted %v vs %v", ca, cb)
+			}
+			for i := range ca {
+				if ca[i] != cb[i] || ca[i].Product != "wander" {
+					t.Errorf("check %d: %+v vs %+v", i, ca[i], cb[i])
+				}
+			}
+		})
+	}
+	// Parity must not be vacuous: a cluster id is still kept on both routes.
+	for _, path := range []string{"/v1/check", "/v1/wander/check"} {
+		r := newCheckRig(t)
+		postCheckTo(r.h, path, "application/json", checkBody("server", `,"cluster_id":"`+idB+`"`))
+		if got := r.counter.all(); len(got) != 1 || got[0].ClusterID != idB {
+			t.Fatalf("%s: got %+v", path, got)
+		}
+	}
+}
+
+func TestRambleCheckReplyMatchesGet(t *testing.T) {
 	r := newCheckRig(t)
-	r.srv.caps.maxRequests = 1
-	body := func(v, inst, cl string) string {
-		return `{"version":"` + v + `","os":"linux","arch":"amd64","role":"server","instance_id":"` + inst + `","cluster_id":"` + cl + `"}`
+	get := serve(t, r.h, "GET", "/v1/ramble/latest.json")
+	post := postCheckTo(r.h, "/v1/ramble/check", "application/json", checkBody("cli", ""))
+	if post.Code != 200 || !bytes.Equal(get.Body.Bytes(), post.Body.Bytes()) {
+		t.Fatalf("post %d %q, get %q", post.Code, post.Body.String(), get.Body.String())
 	}
-	postCheck(r.h, "application/json", body(ver, idA, idB))                  // valid
-	postCheck(r.h, "application/json", body("v"+ver, idA, idB))              // over cap
-	postCheck(r.h, "application/json", body(ver, strings.ToUpper(idA), idB)) // invalid
-	postCheck(r.h, "application/json", body(ver+"+x", idA, idB))             // invalid
-	postCheck(r.h, "text/plain", body(ver, idA, idB))                        // invalid
-	r.counter.err = errors.New(ver + idA + idB)
-	r.srv.caps.maxRequests = 1_000_000
-	postCheck(r.h, "application/json", body(ver, idA, idB)) // failure
-	out := r.logs.String()
-	if out == "" {
-		t.Fatal("expected cap and failure log lines")
+	if post.Header().Get("Cache-Control") != "no-store" || post.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Error("headers wrong")
 	}
-	for _, s := range []string{ver, "zqxleak", idA, idB, strings.ToUpper(idA), strings.ToUpper(idB), "v" + ver} {
-		if strings.Contains(out, s) {
-			t.Errorf("log contains %q: %s", s, out)
+}
+
+func TestCapsArePerProduct(t *testing.T) {
+	inst := `,"instance_id":"` + idA + `"`
+	count := func(r *checkRig) (wander, ramble int) {
+		for _, c := range r.counter.all() {
+			switch c.Product {
+			case "wander":
+				wander++
+			case "ramble":
+				ramble++
+			}
+		}
+		return wander, ramble
+	}
+
+	t.Run("requests", func(t *testing.T) {
+		r := newCheckRig(t)
+		r.srv.caps["wander"].maxRequests = 1
+		for range 3 {
+			postCheck(r.h, "application/json", checkBody("client", inst))
+		}
+		for range 2 {
+			postCheckTo(r.h, "/v1/ramble/check", "application/json", checkBody("cli", inst))
+		}
+		if w, rm := count(r); w != 1 || rm != 2 {
+			t.Fatalf("wander %d, ramble %d", w, rm)
+		}
+		logs := r.logs.String()
+		if strings.Count(logs, "\n") != 1 || !strings.Contains(logs, `"product":"wander"`) {
+			t.Errorf("logs: %s", logs)
+		}
+	})
+
+	t.Run("versions", func(t *testing.T) {
+		r := newCheckRig(t)
+		r.srv.caps["ramble"].maxVersions = 1
+		for _, v := range []string{"1.0.0", "1.0.1"} {
+			body := func(role string) string {
+				return `{"version":"` + v + `","os":"linux","arch":"amd64","role":"` + role + `"` + inst + `}`
+			}
+			postCheckTo(r.h, "/v1/ramble/check", "application/json", body("cli"))
+			postCheck(r.h, "application/json", body("client"))
+		}
+		if w, rm := count(r); w != 2 || rm != 1 {
+			t.Fatalf("wander %d, ramble %d", w, rm)
+		}
+		if !strings.Contains(r.logs.String(), `"product":"ramble"`) {
+			t.Errorf("logs: %s", r.logs.String())
+		}
+	})
+}
+
+func TestEveryProductHasCaps(t *testing.T) {
+	s := NewServer(&Store{}, NopCounter{}, discardLogger())
+	for _, p := range productfile.Products() {
+		if s.caps[p] == nil {
+			t.Errorf("no caps for %q", p)
+		}
+	}
+}
+
+func TestClusterRoleTableMatchesProducts(t *testing.T) {
+	for product, role := range clusterRole {
+		if !slices.Contains(productfile.Components[product], role) {
+			t.Errorf("clusterRole %q:%q not in productfile.Components", product, role)
 		}
 	}
 }

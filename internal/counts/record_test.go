@@ -136,14 +136,14 @@ func TestRollupAcrossRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	day1, err := d2.AgentsOnDay(t.Context(), "2026-05-01")
+	day1, err := d2.AgentsOnDay(t.Context(), "wander", "2026-05-01")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := []AgentCount{{"1.0.0", "linux", "amd64", "server", 2, 2}}; !equal(day1, want) {
 		t.Errorf("day 1 agents after restart: %+v, want %+v", day1, want)
 	}
-	day2, err := d2.AgentsOnDay(t.Context(), "2026-05-02")
+	day2, err := d2.AgentsOnDay(t.Context(), "wander", "2026-05-02")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,5 +159,44 @@ func TestRollupAcrossRestart(t *testing.T) {
 	}
 	if n := count(t, d2, `SELECT COUNT(*) FROM seen`) + count(t, d2, `SELECT COUNT(*) FROM clusters_seen`); n != 0 {
 		t.Errorf("%d source rows remain after the rollup", n)
+	}
+}
+
+func TestRecordKeepsProductsApart(t *testing.T) {
+	d, _ := openTemp(t)
+	mustRecord(t, d, chkProduct("wander", "2026-01-01", "same", "", "1.0.0"))
+	mustRecord(t, d, chkProduct("ramble", "2026-01-01", "same", "", "0.1.0"))
+	if n := count(t, d, `SELECT COUNT(*) FROM agents`); n != 2 {
+		t.Errorf("agents %d", n)
+	}
+	if n := count(t, d, `SELECT COUNT(*) FROM seen`); n != 2 {
+		t.Errorf("seen %d", n)
+	}
+}
+
+func TestRecordRejectsBadProduct(t *testing.T) {
+	for _, product := range []string{"", "other", "WANDER", "secret-product"} {
+		t.Run(product, func(t *testing.T) {
+			d, _ := openTemp(t)
+			err := d.Record(t.Context(), chkProduct(product, "2026-01-01", "a", "c", "1.0.0"))
+			if err == nil || err.Error() != "counts: record failed" {
+				t.Fatalf("err %v", err)
+			}
+			if n := count(t, d, `SELECT COUNT(*) FROM seen`) + count(t, d, `SELECT COUNT(*) FROM clusters`); n != 0 {
+				t.Errorf("%d rows written", n)
+			}
+		})
+	}
+}
+
+func TestRecordWritesNoClusterForRamble(t *testing.T) {
+	d, _ := openTemp(t)
+	mustRecord(t, d, chkProduct("ramble", "2026-01-01", "a", "c", "0.1.0"))
+	mustRecord(t, d, chkProduct("ramble", "2026-01-01", "", "c", "0.1.0"))
+	if n := count(t, d, `SELECT COUNT(*) FROM clusters`) + count(t, d, `SELECT COUNT(*) FROM clusters_seen`); n != 0 {
+		t.Errorf("%d cluster rows", n)
+	}
+	if n := count(t, d, `SELECT COUNT(*) FROM agents`); n != 1 {
+		t.Errorf("agents %d", n)
 	}
 }

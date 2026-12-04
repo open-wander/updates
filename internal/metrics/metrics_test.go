@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/open-wander/updates/internal/counts"
 	"github.com/open-wander/updates/internal/service"
+	"github.com/open-wander/updates/productfile"
 )
 
 type fakeProducts map[string]bool
@@ -56,7 +59,11 @@ var allFamilies = []string{
 	"updates_agents_seen_yesterday_all", "updates_agents_new_yesterday_all", "updates_agents_active_30d_all",
 	"updates_clusters_seen_yesterday_all", "updates_clusters_new_yesterday_all", "updates_clusters_active_30d_all",
 	"updates_product_file_loaded",
+	"updates_ramble_agents_seen_yesterday", "updates_ramble_agents_new_yesterday", "updates_ramble_agents_active_30d",
+	"updates_ramble_agents_seen_yesterday_all", "updates_ramble_agents_new_yesterday_all", "updates_ramble_agents_active_30d_all",
 }
+
+var rambleTotals = allFamilies[16:]
 
 func bothLoaded() fakeProducts { return fakeProducts{"wander": true, "ramble": true} }
 
@@ -71,7 +78,68 @@ func openDB(t *testing.T) *counts.DB {
 }
 
 func check(day, id, cluster, version, role string) service.Check {
-	return service.Check{Day: day, Version: version, OS: "linux", Arch: "amd64", Role: role, InstanceID: id, ClusterID: cluster}
+	return service.Check{Day: day, Product: "wander", Version: version, OS: "linux", Arch: "amd64", Role: role, InstanceID: id, ClusterID: cluster}
+}
+
+func rcheck(day, id, version, role string) service.Check {
+	return service.Check{Day: day, Product: "ramble", Version: version, OS: "linux", Arch: "amd64", Role: role, InstanceID: id}
+}
+
+// emptyRamble is the Ramble section for a database with no Ramble checks.
+const emptyRamble = `# HELP updates_ramble_agents_seen_yesterday Ramble agents seen on the last completed UTC day.
+# TYPE updates_ramble_agents_seen_yesterday gauge
+# HELP updates_ramble_agents_new_yesterday Ramble agents first seen on the last completed UTC day.
+# TYPE updates_ramble_agents_new_yesterday gauge
+# HELP updates_ramble_agents_active_30d Ramble agents last seen on or after the day 30 days before today, by latest attributes.
+# TYPE updates_ramble_agents_active_30d gauge
+# HELP updates_ramble_agents_seen_yesterday_all Sum over versions of Ramble agents seen on the last completed UTC day; an agent seen under two versions counts twice.
+# TYPE updates_ramble_agents_seen_yesterday_all gauge
+updates_ramble_agents_seen_yesterday_all 0
+# HELP updates_ramble_agents_new_yesterday_all Sum over versions of Ramble agents first seen on the last completed UTC day; an agent seen under two versions counts twice.
+# TYPE updates_ramble_agents_new_yesterday_all gauge
+updates_ramble_agents_new_yesterday_all 0
+# HELP updates_ramble_agents_active_30d_all Distinct Ramble agents last seen on or after the day 30 days before today.
+# TYPE updates_ramble_agents_active_30d_all gauge
+updates_ramble_agents_active_30d_all 0
+`
+
+const bothRamble = `# HELP updates_ramble_agents_seen_yesterday Ramble agents seen on the last completed UTC day.
+# TYPE updates_ramble_agents_seen_yesterday gauge
+updates_ramble_agents_seen_yesterday{version="0.2.0",os="linux",arch="amd64",role="cli"} 1
+updates_ramble_agents_seen_yesterday{version="0.2.1",os="linux",arch="amd64",role="server"} 2
+# HELP updates_ramble_agents_new_yesterday Ramble agents first seen on the last completed UTC day.
+# TYPE updates_ramble_agents_new_yesterday gauge
+updates_ramble_agents_new_yesterday{version="0.2.0",os="linux",arch="amd64",role="cli"} 0
+updates_ramble_agents_new_yesterday{version="0.2.1",os="linux",arch="amd64",role="server"} 1
+# HELP updates_ramble_agents_active_30d Ramble agents last seen on or after the day 30 days before today, by latest attributes.
+# TYPE updates_ramble_agents_active_30d gauge
+updates_ramble_agents_active_30d{version="0.2.0",os="linux",arch="amd64",role="cli"} 1
+updates_ramble_agents_active_30d{version="0.2.1",os="linux",arch="amd64",role="server"} 2
+# HELP updates_ramble_agents_seen_yesterday_all Sum over versions of Ramble agents seen on the last completed UTC day; an agent seen under two versions counts twice.
+# TYPE updates_ramble_agents_seen_yesterday_all gauge
+updates_ramble_agents_seen_yesterday_all 3
+# HELP updates_ramble_agents_new_yesterday_all Sum over versions of Ramble agents first seen on the last completed UTC day; an agent seen under two versions counts twice.
+# TYPE updates_ramble_agents_new_yesterday_all gauge
+updates_ramble_agents_new_yesterday_all 1
+# HELP updates_ramble_agents_active_30d_all Distinct Ramble agents last seen on or after the day 30 days before today.
+# TYPE updates_ramble_agents_active_30d_all gauge
+updates_ramble_agents_active_30d_all 3
+`
+
+func seedWander(t *testing.T, db *counts.DB) {
+	t.Helper()
+	ctx := t.Context()
+	for _, c := range []service.Check{
+		check("2026-12-01", "a1", "c1", "0.1.0", "server"),
+		check("2026-12-03", "a1", "c1", "0.1.5", "server"),
+		check("2026-12-03", "a2", "", "0.1.5", "server"),
+		check("2026-12-03", "a3", "", "0.1.0", "client"),
+		check("2026-11-20", "a3", "", "0.1.0", "client"),
+	} {
+		if err := db.Record(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 const golden = `# HELP updates_agents_seen_yesterday Agents seen on the last completed UTC day.
@@ -122,22 +190,8 @@ updates_product_file_loaded{product="wander"} 1
 func TestGoldenSeededDatabase(t *testing.T) {
 	db := openDB(t)
 	now := time.Date(2026, 12, 4, 0, 30, 0, 0, time.UTC)
-	ctx := t.Context()
-	for _, c := range []service.Check{
-		check("2026-12-01", "a1", "c1", "0.1.0", "server"),
-		check("2026-12-03", "a1", "c1", "0.1.5", "server"),
-		check("2026-12-03", "a2", "", "0.1.5", "server"),
-		check("2026-12-03", "a3", "", "0.1.0", "client"),
-	} {
-		if err := db.Record(ctx, c); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// a2 is new on 2026-12-03; make a3 older so it is not.
-	if err := db.Record(ctx, check("2026-11-20", "a3", "", "0.1.0", "client")); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Rollup(ctx, now); err != nil {
+	seedWander(t, db)
+	if err := db.Rollup(t.Context(), now); err != nil {
 		t.Fatal(err)
 	}
 	rec := get(New(db, bothLoaded(), logTo(&lockedBuf{}), fixedNow(now)), http.MethodGet, "/metrics")
@@ -147,8 +201,83 @@ func TestGoldenSeededDatabase(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct != "text/plain; version=0.0.4; charset=utf-8" {
 		t.Errorf("content type %q", ct)
 	}
-	if got := rec.Body.String(); got != golden {
+	if got := rec.Body.String(); got != golden+emptyRamble {
 		t.Errorf("output differs:\n%s", got)
+	}
+}
+
+func TestGoldenBothProducts(t *testing.T) {
+	db := openDB(t)
+	now := time.Date(2026, 12, 4, 0, 30, 0, 0, time.UTC)
+	seedWander(t, db)
+	ctx := t.Context()
+	// r1 shares an instance ID with a Wander agent and must be counted once
+	// in each product. r3 is the group of one. r2 is new yesterday.
+	for _, c := range []service.Check{
+		rcheck("2026-12-01", "a1", "0.2.1", "server"),
+		rcheck("2026-12-03", "a1", "0.2.1", "server"),
+		rcheck("2026-12-03", "r2", "0.2.1", "server"),
+		rcheck("2026-12-03", "r3", "0.2.0", "cli"),
+		rcheck("2026-11-20", "r3", "0.2.0", "cli"),
+	} {
+		if err := db.Record(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A cluster ID on a Ramble check must not reach the cluster families.
+	rc := rcheck("2026-12-03", "r2", "0.2.1", "server")
+	rc.ClusterID = "ffffffffffffffffffffffffffffffff"
+	if err := db.Record(ctx, rc); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Rollup(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	body := get(New(db, bothLoaded(), logTo(&lockedBuf{}), fixedNow(now)), http.MethodGet, "/metrics").Body.String()
+	if !strings.HasPrefix(body, golden) {
+		t.Fatalf("Wander section changed:\n%s", body)
+	}
+	if got := strings.TrimPrefix(body, golden); got != bothRamble {
+		t.Errorf("Ramble section differs:\n%s", got)
+	}
+	if !strings.Contains(body, `role="cli"} 1`) {
+		t.Error("group of one not shown as 1")
+	}
+}
+
+func TestNoIDsInOutput(t *testing.T) {
+	db := openDB(t)
+	now := time.Date(2026, 12, 4, 0, 30, 0, 0, time.UTC)
+	inst := "0123456789abcdef0123456789abcdef"
+	clus := "fedcba9876543210fedcba9876543210"
+	rinst := "aaaabbbbccccddddeeeeffff00001111"
+	ctx := t.Context()
+	for _, c := range []service.Check{
+		check("2026-12-03", inst, clus, "0.1.5", "server"),
+		rcheck("2026-12-03", rinst, "0.2.1", "server"),
+	} {
+		if err := db.Record(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Rollup(ctx, now); err != nil {
+		t.Fatal(err)
+	}
+	body := get(New(db, bothLoaded(), logTo(&lockedBuf{}), fixedNow(now)), http.MethodGet, "/metrics").Body.String()
+	for _, id := range []string{inst, clus, rinst} {
+		if strings.Contains(body, id) {
+			t.Errorf("body contains an ID")
+		}
+	}
+}
+
+// Product names reach metric names unescaped.
+func TestProductNamesAreValidMetricNameParts(t *testing.T) {
+	re := regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+	for _, p := range productfile.Products() {
+		if !re.MatchString(p) {
+			t.Errorf("product %q cannot be part of a metric name", p)
+		}
 	}
 }
 
@@ -161,7 +290,8 @@ func TestEmptyDatabase(t *testing.T) {
 			t.Errorf("missing HELP/TYPE for %s", f)
 		}
 	}
-	for _, f := range allFamilies[6:12] {
+	totals := append(slices.Clone(allFamilies[6:12]), rambleTotals...)
+	for _, f := range totals {
 		if !strings.Contains(body, "\n"+f+" 0\n") {
 			t.Errorf("total %s not 0", f)
 		}
@@ -234,34 +364,39 @@ func TestRouting(t *testing.T) {
 	}
 }
 
-type failingCounts struct{ failOn string }
+// failingCounts fails the named call. When product is set, only calls for
+// that product fail.
+type failingCounts struct{ failOn, product string }
 
 var errSecret = errors.New("SECRET-abc")
 
-func (f failingCounts) fail(name string) error {
-	if f.failOn == name {
+func (f failingCounts) fail(name, product string) error {
+	if f.failOn == name && (f.product == "" || f.product == product) {
 		return errSecret
 	}
 	return nil
 }
-func (f failingCounts) AgentsOnDay(context.Context, string) ([]counts.AgentCount, error) {
-	return nil, f.fail("agentsDay")
+func (f failingCounts) AgentsOnDay(_ context.Context, p, _ string) ([]counts.AgentCount, error) {
+	return nil, f.fail("agentsDay", p)
 }
 func (f failingCounts) ClustersOnDay(context.Context, string) ([]counts.ClusterCount, error) {
-	return nil, f.fail("clustersDay")
+	return nil, f.fail("clustersDay", "")
 }
-func (f failingCounts) ActiveAgents(context.Context, time.Time) ([]counts.AgentCount, error) {
-	return nil, f.fail("activeAgents")
+func (f failingCounts) ActiveAgents(_ context.Context, p string, _ time.Time) ([]counts.AgentCount, error) {
+	return nil, f.fail("activeAgents", p)
 }
 func (f failingCounts) ActiveClusters(context.Context, time.Time) ([]counts.ClusterCount, error) {
-	return nil, f.fail("activeClusters")
+	return nil, f.fail("activeClusters", "")
 }
 
 func TestDatabaseErrorGives500(t *testing.T) {
-	for _, on := range []string{"agentsDay", "clustersDay", "activeAgents", "activeClusters"} {
-		t.Run(on, func(t *testing.T) {
+	for _, fc := range []failingCounts{
+		{"agentsDay", ""}, {"clustersDay", ""}, {"activeAgents", ""}, {"activeClusters", ""},
+		{"agentsDay", "ramble"}, {"activeAgents", "ramble"},
+	} {
+		t.Run(fc.failOn+"/"+fc.product, func(t *testing.T) {
 			var buf lockedBuf
-			h := New(failingCounts{on}, bothLoaded(), logTo(&buf), fixedNow(time.Now()))
+			h := New(fc, bothLoaded(), logTo(&buf), fixedNow(time.Now()))
 			rec := get(h, http.MethodGet, "/metrics")
 			if rec.Code != 500 || strings.TrimSpace(rec.Body.String()) != "internal error" {
 				t.Fatalf("status %d body %q", rec.Code, rec.Body.String())
@@ -282,7 +417,7 @@ type recordingCounts struct {
 	day string
 }
 
-func (r *recordingCounts) AgentsOnDay(_ context.Context, day string) ([]counts.AgentCount, error) {
+func (r *recordingCounts) AgentsOnDay(_ context.Context, _, day string) ([]counts.AgentCount, error) {
 	r.day = day
 	return nil, nil
 }
@@ -340,6 +475,20 @@ func TestNoCounts(t *testing.T) {
 				if !strings.Contains(rec.Body.String(), w) {
 					t.Errorf("missing %q in %s", w, rec.Body.String())
 				}
+			}
+			body := rec.Body.String()
+			for _, f := range allFamilies[13:] {
+				if !strings.Contains(body, "# HELP "+f+" ") || !strings.Contains(body, "# TYPE "+f+" gauge\n") {
+					t.Errorf("missing HELP/TYPE for %s", f)
+				}
+			}
+			for _, f := range rambleTotals {
+				if !strings.Contains(body, "\n"+f+" 0\n") {
+					t.Errorf("total %s not 0", f)
+				}
+			}
+			if strings.Contains(body, "updates_ramble_agents_seen_yesterday{") {
+				t.Error("labelled Ramble sample under NoCounts")
 			}
 		})
 	}

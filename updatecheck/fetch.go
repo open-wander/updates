@@ -55,6 +55,20 @@ func (c *Client) Check(ctx context.Context, body []byte) (*productfile.File, err
 	return c.do(ctx, http.MethodPost, u, body, "wander")
 }
 
+// CheckProduct posts body, which the caller builds, to /v1/<product>/check.
+// The reply is that product's file, and the service counts the check when the
+// body carries an instance ID. An unknown product sends nothing.
+func (c *Client) CheckProduct(ctx context.Context, product string, body []byte) (*productfile.File, error) {
+	if !slices.Contains(productfile.Products(), product) {
+		return nil, errors.New("updatecheck: unknown product")
+	}
+	u, err := c.endpoint("v1", product, "check")
+	if err != nil {
+		return nil, err
+	}
+	return c.do(ctx, http.MethodPost, u, body, product)
+}
+
 func (c *Client) endpoint(elem ...string) (string, error) {
 	base := c.BaseURL
 	if base == "" {

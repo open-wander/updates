@@ -21,7 +21,11 @@ func openTemp(t *testing.T) (*DB, string) {
 }
 
 func chk(day, id, cluster, version string) service.Check {
-	return service.Check{Day: day, Version: version, OS: "linux", Arch: "amd64", Role: "server", InstanceID: id, ClusterID: cluster}
+	return chkProduct("wander", day, id, cluster, version)
+}
+
+func chkProduct(product, day, id, cluster, version string) service.Check {
+	return service.Check{Day: day, Product: product, Version: version, OS: "linux", Arch: "amd64", Role: "server", InstanceID: id, ClusterID: cluster}
 }
 
 func mustRecord(t *testing.T, d *DB, c service.Check) {

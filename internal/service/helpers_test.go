@@ -136,7 +136,11 @@ func newCheckRig(t *testing.T) *checkRig {
 }
 
 func postCheck(h http.Handler, contentType, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "/v1/check", strings.NewReader(body))
+	return postCheckTo(h, "/v1/check", contentType, body)
+}
+
+func postCheckTo(h http.Handler, path, contentType, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}
