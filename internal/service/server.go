@@ -11,6 +11,7 @@ import (
 
 	"github.com/open-wander/updates/generator"
 	"github.com/open-wander/updates/internal/semver"
+	"github.com/open-wander/updates/productfile"
 )
 
 // Server holds what the handlers need. Later endpoints hang off it too.
@@ -18,12 +19,18 @@ type Server struct {
 	products Products
 	counter  Counter
 	logger   *slog.Logger
-	caps     *dailyCaps
-	now      func() time.Time
+	// caps is built once for every product and read-only afterwards, so it
+	// needs no lock; each dailyCaps guards itself.
+	caps map[string]*dailyCaps
+	now  func() time.Time
 }
 
 func NewServer(products Products, counter Counter, logger *slog.Logger) *Server {
-	return &Server{products: products, counter: counter, logger: logger, caps: newDailyCaps(), now: time.Now}
+	caps := make(map[string]*dailyCaps)
+	for _, p := range productfile.Products() {
+		caps[p] = newDailyCaps()
+	}
+	return &Server{products: products, counter: counter, logger: logger, caps: caps, now: time.Now}
 }
 
 // Handler routes with method and wildcard patterns. A GET pattern also
@@ -31,7 +38,8 @@ func NewServer(products Products, counter Counter, logger *slog.Logger) *Server 
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/{product}/latest.json", s.latest)
-	mux.HandleFunc("POST /v1/check", s.check)
+	mux.HandleFunc("POST /v1/check", s.checkLegacy)
+	mux.HandleFunc("POST /v1/{product}/check", s.checkProduct)
 	mux.HandleFunc("GET /releases/{version}", s.releases)
 	mux.HandleFunc("GET /healthz", s.healthz)
 	return cleanPathsOnly(mux)

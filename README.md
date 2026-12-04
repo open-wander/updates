@@ -18,7 +18,8 @@ This repository holds:
 | Endpoint | Method | Purpose |
 |---|---|---|
 | `/v1/{product}/latest.json` | `GET`, `HEAD` | The product file. Counts nothing and reads no request data. |
-| `/v1/check` | `POST` | Wander only: answers with the `wander` product file and counts agents and clusters. |
+| `/v1/{product}/check` | `POST` | Answers with the product file and counts agents per product. Only Wander servers may send a `cluster_id`. `/v1/wander/check` is the same handler as `/v1/check`. |
+| `/v1/check` | `POST` | The route that predates per-product checks: the same as `/v1/wander/check`. |
 
 Products: `wander`, `ramble`.
 

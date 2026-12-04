@@ -86,7 +86,7 @@ func capLines(logs string) int { return strings.Count(logs, "daily cap reached")
 
 func TestCheckRequestCapLogsOncePerDayAndResets(t *testing.T) {
 	r := newCheckRig(t)
-	r.srv.caps.maxRequests = 2
+	r.srv.caps["wander"].maxRequests = 2
 	plus2 := time.FixedZone("x", 2*3600)
 	r.clock.set(time.Date(2026, 3, 5, 1, 59, 59, 0, plus2)) // 23:59:59 UTC on the 4th
 	for range 5 {
@@ -118,7 +118,7 @@ func TestCheckRequestCapLogsOncePerDayAndResets(t *testing.T) {
 
 func TestCheckVersionCap(t *testing.T) {
 	r := newCheckRig(t)
-	r.srv.caps.maxVersions = 2
+	r.srv.caps["wander"].maxVersions = 2
 	for _, v := range []string{"1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.0"} {
 		if rec := postCheck(r.h, "application/json", capBody(v)); rec.Code != 200 {
 			t.Fatalf("status %d", rec.Code)
@@ -134,7 +134,7 @@ func TestCheckVersionCap(t *testing.T) {
 
 func TestCheckUncountedRequestsUseNoBudget(t *testing.T) {
 	r := newCheckRig(t)
-	r.srv.caps.maxRequests = 1
+	r.srv.caps["wander"].maxRequests = 1
 	for range 3 {
 		postCheck(r.h, "application/json", `{"version":"1.0.0","os":"linux","arch":"amd64","role":"client"}`)
 	}
@@ -145,7 +145,7 @@ func TestCheckUncountedRequestsUseNoBudget(t *testing.T) {
 
 func TestCheckConcurrentCap(t *testing.T) {
 	r := newCheckRig(t)
-	r.srv.caps.maxRequests = 10
+	r.srv.caps["wander"].maxRequests = 10
 	var wg sync.WaitGroup
 	for range 64 {
 		wg.Go(func() {

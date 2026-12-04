@@ -83,6 +83,15 @@ func TestRoutingStatuses(t *testing.T) {
 		{"GET", "//v1/wander/latest.json", 404, ""},
 		{"GET", "/v1/./wander/latest.json", 404, ""},
 		{"GET", "/releases/../x", 404, ""},
+		{"POST", "/v1/other/check", 404, ""},
+		{"POST", "/v1/Wander/check", 404, ""},
+		{"GET", "/v1/ramble/check", 405, "POST"},
+		{"GET", "/v1/check", 405, "POST"},
+		// The mux answers the method before the handler can look at the
+		// product, so an unknown product is 405 for a wrong method.
+		{"GET", "/v1/other/check", 405, "POST"},
+		{"POST", "/v1/ramble/check/", 404, ""},
+		{"POST", "/v1/ramble/../wander/check", 404, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.method+" "+tt.target, func(t *testing.T) {
