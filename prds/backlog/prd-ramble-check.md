@@ -94,19 +94,32 @@ repository. The Ramble side (ID file, controls, sending the check) is built in
 
 ## 5. Contract for open-wander/ramble (built there)
 
+Agreed with the Ramble maintainers on 2026-12-04.
+
 - `ramble server` sends one check after a random delay of up to 30 seconds
   and then about every 24 hours, with `role` `server`.
-- The CLI sends at most one check per day per user: it records the day of its
-  last check next to the ID and skips the check if it already ran that UTC
-  day. `role` is `cli`. The check never delays a command or prints anything
-  but the v1 messages.
-- The ID is 32 random hex characters in a file in the user's configuration
-  directory (CLI) or the server's data directory (server), created with mode
-  0600 on first check.
-- `RAMBLE_NO_UPDATE_CHECK` stops the check entirely, as today. A second
-  control drops the ID and so stops counting while keeping the update notice
-  (name to agree with the Ramble maintainers, for example
-  `RAMBLE_NO_USAGE_ID`). `CI` set stops the check.
+- The server's ID lives in the server's database: a single-row table created
+  by the migrations and filled on the first check. The server image is
+  stateless, so a file would give a new ID on every restart. Several replicas
+  on one database share one ID, so the count is installations, not processes.
+- The CLI's ID lives in its own file, `instance-id`, in the CLI configuration
+  directory (`$XDG_CONFIG_HOME/ramble`, else `~/.config/ramble`), created with
+  mode 0600 on the first check. It is not stored in `config.json`.
+- The CLI sends at most one check per user per UTC day. The day of the last
+  check and the last product file are kept in the update cache
+  (`os.UserCacheDir()/ramble/update-check.json`), so deleting the cache never
+  resets the ID. `role` is `cli`.
+- The check never delays a command. The CLI shows only its existing update
+  and security notices on stderr; the security notice is evaluated from the
+  cached product file after every command while the version is affected.
+- The CLI sends no check for `ramble server`, `ramble version`, root help or
+  development builds (which have no semver version).
+- `RAMBLE_NO_UPDATE_CHECK` stops the check entirely, as today.
+  `RAMBLE_NO_USAGE_ID` leaves the ID out, so the check is answered but not
+  counted, and the notices still work. Both apply to the CLI and the server.
+  `CI` set stops the check.
+- The public instance `ramble.openwander.org` counts as one server
+  installation.
 - Tests use a local test server and never contact the live service.
 
 ## 6. Non-goals
@@ -120,5 +133,3 @@ repository. The Ramble side (ID file, controls, sending the check) is built in
 
 - Metric shape for US-R3: one family set with a `product` label, or separate
   families.
-- Name of the Ramble ID opt-out variable and the location of the ID file, to
-  agree with the Ramble session.
