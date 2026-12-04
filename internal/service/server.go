@@ -16,11 +16,14 @@ import (
 // Server holds what the handlers need. Later endpoints hang off it too.
 type Server struct {
 	products Products
+	counter  Counter
 	logger   *slog.Logger
+	caps     *dailyCaps
+	now      func() time.Time
 }
 
-func NewServer(products Products, logger *slog.Logger) *Server {
-	return &Server{products: products, logger: logger}
+func NewServer(products Products, counter Counter, logger *slog.Logger) *Server {
+	return &Server{products: products, counter: counter, logger: logger, caps: newDailyCaps(), now: time.Now}
 }
 
 // Handler routes with method and wildcard patterns. A GET pattern also
@@ -28,6 +31,7 @@ func NewServer(products Products, logger *slog.Logger) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/{product}/latest.json", s.latest)
+	mux.HandleFunc("POST /v1/check", s.check)
 	mux.HandleFunc("GET /releases/{version}", s.releases)
 	mux.HandleFunc("GET /healthz", s.healthz)
 	return cleanPathsOnly(mux)
@@ -52,9 +56,15 @@ func (s *Server) latest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
+	writeEntry(w, e, "public, max-age=300")
+}
+
+// writeEntry serves stored bytes unchanged, so GET and POST replies are
+// identical apart from caching.
+func writeEntry(w http.ResponseWriter, e Entry, cacheControl string) {
 	h := w.Header()
 	h.Set("Content-Type", "application/json")
-	h.Set("Cache-Control", "public, max-age=300")
+	h.Set("Cache-Control", cacheControl)
 	h.Set("X-Content-Type-Options", "nosniff")
 	// No ETag is sent: honouring If-None-Match would mean reading a request
 	// header, which the service never does. http.ServeContent is avoided for

@@ -21,7 +21,7 @@ func serve(t *testing.T, h http.Handler, method, target string) *httptest.Respon
 }
 
 func TestLatestServesStoredBytes(t *testing.T) {
-	h := NewServer(loadedStore(t, goodDir(t)), discardLogger()).Handler()
+	h := NewServer(loadedStore(t, goodDir(t)), NopCounter{}, discardLogger()).Handler()
 	for product, want := range map[string]string{"wander": wanderJSON, "ramble": rambleJSON} {
 		for _, method := range []string{"GET", "HEAD"} {
 			t.Run(product+"/"+method, func(t *testing.T) {
@@ -50,7 +50,7 @@ func TestLatestServesStoredBytes(t *testing.T) {
 }
 
 func TestHeadHasNoBodyOverTheWire(t *testing.T) {
-	srv := httptest.NewServer(NewServer(loadedStore(t, goodDir(t)), discardLogger()).Handler())
+	srv := httptest.NewServer(NewServer(loadedStore(t, goodDir(t)), NopCounter{}, discardLogger()).Handler())
 	defer srv.Close()
 	req, _ := http.NewRequestWithContext(t.Context(), http.MethodHead, srv.URL+"/v1/wander/latest.json", nil)
 	resp, err := srv.Client().Do(req)
@@ -65,7 +65,7 @@ func TestHeadHasNoBodyOverTheWire(t *testing.T) {
 }
 
 func TestRoutingStatuses(t *testing.T) {
-	h := NewServer(loadedStore(t, goodDir(t)), discardLogger()).Handler()
+	h := NewServer(loadedStore(t, goodDir(t)), NopCounter{}, discardLogger()).Handler()
 	tests := []struct {
 		method, target string
 		code           int
@@ -107,7 +107,7 @@ func TestRoutingStatuses(t *testing.T) {
 }
 
 func TestHealthzBody(t *testing.T) {
-	h := NewServer(loadedStore(t, goodDir(t)), discardLogger()).Handler()
+	h := NewServer(loadedStore(t, goodDir(t)), NopCounter{}, discardLogger()).Handler()
 	if got := serve(t, h, "GET", "/healthz").Body.String(); got != "ok" {
 		t.Errorf("body %q", got)
 	}
@@ -119,7 +119,7 @@ func (notReady) Get(string) (Entry, bool) { return Entry{}, false }
 func (notReady) Ready() bool              { return false }
 
 func TestHealthzNotReady(t *testing.T) {
-	h := NewServer(notReady{}, discardLogger()).Handler()
+	h := NewServer(notReady{}, NopCounter{}, discardLogger()).Handler()
 	if rec := serve(t, h, "GET", "/healthz"); rec.Code != 503 {
 		t.Errorf("status %d", rec.Code)
 	}
@@ -129,7 +129,7 @@ func TestHealthzNotReady(t *testing.T) {
 }
 
 func TestReleasesRedirect(t *testing.T) {
-	h := NewServer(loadedStore(t, goodDir(t)), discardLogger()).Handler()
+	h := NewServer(loadedStore(t, goodDir(t)), NopCounter{}, discardLogger()).Handler()
 	tests := []struct {
 		name, target string
 		code         int
@@ -167,7 +167,7 @@ func TestReleasesRedirect(t *testing.T) {
 
 // A real client normalises paths before sending, so write raw request lines.
 func TestRawRequestLinesDoNotEchoPath(t *testing.T) {
-	srv := httptest.NewServer(NewServer(loadedStore(t, goodDir(t)), discardLogger()).Handler())
+	srv := httptest.NewServer(NewServer(loadedStore(t, goodDir(t)), NopCounter{}, discardLogger()).Handler())
 	defer srv.Close()
 	for _, target := range []string{"/releases/../secret", "//v1/wander/latest.json", "/v1/./wander/latest.json", "/releases/%2e%2e/secret", "/a/../../b"} {
 		t.Run(target, func(t *testing.T) {
@@ -205,7 +205,7 @@ func TestNewHTTPServer(t *testing.T) {
 func TestConcurrentReloadAndServe(t *testing.T) {
 	dir := goodDir(t)
 	st := loadedStore(t, dir)
-	h := NewServer(st, discardLogger()).Handler()
+	h := NewServer(st, NopCounter{}, discardLogger()).Handler()
 	var wg sync.WaitGroup
 	done := make(chan struct{})
 	wg.Go(func() {

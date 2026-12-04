@@ -13,7 +13,7 @@ built in open-wander/wander.
 | # | Task | PRD | Status | Notes |
 |---|------|-----|--------|-------|
 | 3.1 | HTTP service: `GET /v1/{product}/latest.json`, `/releases/{version}`, `/healthz`, product file loading and reload | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `internal/service` (source, store, server) and `cmd/updates`: latest.json served byte for byte without ETag, `/releases/{version}` 302, `/healthz`; startup refuses without every product; reload keeps the last good copy; source-scan test for request data |
-| 3.2 | `POST /v1/check`: strict parsing, allowlists, `cluster_id` with role `server` only, daily caps, reply with the `wander` file | [prd-update-check-v1.md](active/prd-update-check-v1.md) | TODO | Needs: 3.1. US-005, US-002a, FR-8 |
+| 3.2 | `POST /v1/check`: strict parsing, allowlists, `cluster_id` with role `server` only, daily caps, reply with the `wander` file | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `POST /v1/check` in `internal/service/check.go`: strict json/v2 decode, allowlists, 1 KiB, 415/413/400 fixed bodies, reply = wander file bytes; `Counter` interface (no-op wired), daily caps 256 versions and 1,000,000 requests |
 | 3.3 | SQLite storage, hourly rollup and deletion, 30-day activity, daily counts | [prd-update-check-v1.md](active/prd-update-check-v1.md) | TODO | Needs: 3.2. Section 6.3, FR-9; test across a restart |
 | 3.4 | Internal metrics endpoint for clusters and agents | [prd-update-check-v1.md](active/prd-update-check-v1.md) | TODO | Needs: 3.3. US-006; no IDs |
 

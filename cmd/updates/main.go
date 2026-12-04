@@ -100,7 +100,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		logger.Error("listen failed")
 		return 1
 	}
-	srv := service.NewHTTPServer(*listen, service.NewServer(store, logger).Handler())
+	srv := service.NewHTTPServer(*listen, service.NewServer(store, service.NopCounter{}, logger).Handler())
 	logger.Info("listening", "addr", ln.Addr().String())
 	if ready != nil {
 		ready <- ln.Addr()

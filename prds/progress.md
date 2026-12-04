@@ -113,3 +113,19 @@
 - PATTERN: privacy - a go/parser source scan with negative snippets keeps
   request-data reads out of the service; the outbound client uses
   u.Hostname() because `.Host` is on the forbidden list.
+
+## 2026-12-04 - Task 3.2: POST /v1/check
+
+- Files: internal/service/{check,counter,caps}.go and tests; server.go shares
+  writeEntry so POST and GET bytes match (POST is no-store); NewServer takes a
+  Counter; cmd/updates wires NopCounter until SQLite lands.
+- Decisions: a request with neither ID is answered but not counted and uses no
+  cap budget; cluster_id without instance_id is counted in the cluster tables
+  only (US-003 drops both together, so compliant agents never send that);
+  cap budget is reserved at admit and not refunded on a Record error.
+  countErrorClass never calls err.Error(), so a store error cannot leak values.
+- Advisor review: MINOR, fixed by the orchestrator: exact fixed bodies asserted
+  for each invalid case, invalid checks must log nothing, bytes.Equal in place
+  of a local helper.
+- Note: check.go has a local copy of productfile's null-rejecting token loop
+  (about 15 lines) rather than new exported API on the contract package.
