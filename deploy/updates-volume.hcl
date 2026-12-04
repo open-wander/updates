@@ -17,7 +17,7 @@ capacity_min = "100MiB"
 capacity_max = "1GiB"
 
 capability {
-  access_mode     = "single-node-writer"
+  access_mode     = "single-node-multi-writer"
   attachment_mode = "file-system"
 }
 

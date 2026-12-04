@@ -36,9 +36,11 @@ job "updates" {
   node_pool   = "default"
 
   group "updates" {
-    # One instance: the counts and the SQLite file belong to one process, and
-    # the volume has a single writer. A deploy stops the old allocation before
-    # the new one starts, so expect a short outage.
+    # One instance: the counts and the SQLite file belong to one process.
+    # count = 1 is what keeps a single writer: the volume is
+    # single-node-multi-writer so that the nightly backup task can mount it
+    # read-only while the service runs. Never raise the count. A deploy stops
+    # the old allocation before the new one starts, so expect a short outage.
     count = 1
 
     network {
@@ -49,7 +51,7 @@ job "updates" {
     volume "data" {
       type            = "host"
       source          = "updates-data"
-      access_mode     = "single-node-writer"
+      access_mode     = "single-node-multi-writer"
       attachment_mode = "file-system"
     }
 
