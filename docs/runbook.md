@@ -83,6 +83,10 @@ To roll back, run the job again with the previous digest-pinned reference.
 The database holds per-ID rows for at most 30 days, per-day rows for at most
 about 48 hours, and daily counts without IDs for 13 months.
 
+No scheduled backup covers this volume. Losing it loses the counts only: the
+product files come from GitHub, and the service starts again with an empty
+database.
+
 The image is distroless, with no shell and no `sqlite3`. A second task cannot
 claim the volume while the service runs, because the access mode is
 `single-node-writer`. Back up from the operator's shell on the node instead.

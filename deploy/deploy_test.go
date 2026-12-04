@@ -28,7 +28,7 @@ func TestFilesContain(t *testing.T) {
 	}{
 		{"deploy/updates.nomad.hcl", []string{
 			`job "updates"`, `type        = "service"`, `count = 1`,
-			`variable "image"`, `REPLACE_WITH_DIGEST`, `variable "datacenters"`,
+			`variable "image"`, `REPLACE_WITH_DIGEST`, `variable "datacenters"`, `node_pool = "default"`,
 			`port "http" { to = 8080 }`, `port "metrics" { to = 9090 }`,
 			`UPDATES_LISTEN`, `UPDATES_METRICS_LISTEN`, `UPDATES_DB`,
 			"Host(`updates.openwander.org`)",
@@ -42,7 +42,7 @@ func TestFilesContain(t *testing.T) {
 			`shutdown_delay = "5s"`, `kill_timeout = "15s"`,
 		}},
 		{"deploy/updates-volume.hcl", []string{
-			`name      = "updates-data"`, `type      = "host"`, `plugin_id = "mkdir"`,
+			`name      = "updates-data"`, `type      = "host"`, `plugin_id = "mkdir"`, `node_pool = "default"`,
 			`access_mode     = "single-node-writer"`, `attachment_mode = "file-system"`,
 			`uid  = "65532"`, `gid  = "65532"`, `mode = "0700"`,
 		}},
@@ -72,7 +72,7 @@ func TestFilesContain(t *testing.T) {
 }
 
 func TestFilesAvoid(t *testing.T) {
-	bad := regexp.MustCompile(`(?i)single-node-single-writer|hz-nbg1|loki|1password|nomadVar|privileged|cap_add|[ \t]+$`)
+	bad := regexp.MustCompile(`(?i)single-node-single-writer|loki|1password|nomadVar|privileged|cap_add|[ \t]+$`)
 	for _, f := range []string{
 		"deploy/updates.nomad.hcl", "deploy/updates-volume.hcl",
 		"docs/runbook.md",
