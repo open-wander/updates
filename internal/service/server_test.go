@@ -232,3 +232,13 @@ func TestConcurrentReloadAndServe(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestPublicListenerDoesNotServeMetrics(t *testing.T) {
+	st := loadedStore(t, goodDir(t))
+	h := NewServer(st, NopCounter{}, discardLogger()).Handler()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("status %d", rec.Code)
+	}
+}

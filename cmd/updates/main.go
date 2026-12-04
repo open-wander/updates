@@ -17,11 +17,13 @@ import (
 	"time"
 
 	"github.com/open-wander/updates/internal/counts"
+	"github.com/open-wander/updates/internal/metrics"
 	"github.com/open-wander/updates/internal/service"
 )
 
 const (
 	defaultListen   = ":8080"
+	defaultMetrics  = "127.0.0.1:9090"
 	defaultSource   = "https://raw.githubusercontent.com/open-wander/updates/main"
 	defaultInterval = 10 * time.Minute
 	defaultDB       = "/data/updates.db"
@@ -59,10 +61,13 @@ func envOr(getenv func(string) string, key, def string) string {
 	return def
 }
 
+// Addrs are the bound addresses of the two listeners.
+type Addrs struct{ Public, Metrics net.Addr }
+
 // run returns 0 after a clean shutdown, 1 when the service cannot start or
 // serve, and 2 on a usage error. ready, when not nil, receives the listening
-// address once the server accepts connections.
-func run(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, ready chan<- net.Addr) int {
+// addresses once both servers accept connections.
+func run(ctx context.Context, args []string, getenv func(string) string, stdout io.Writer, ready chan<- Addrs) int {
 	logger := slog.New(slog.NewJSONHandler(stdout, nil))
 
 	interval, err := time.ParseDuration(envOr(getenv, "UPDATES_RELOAD_INTERVAL", defaultInterval.String()))
@@ -76,10 +81,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 	source := fs.String("source", envOr(getenv, "UPDATES_SOURCE", defaultSource),
 		"https base URL or file:// directory holding v1/<product>/latest.json (UPDATES_SOURCE); "+
 			"the service refuses to start until every product file is available there")
+	metricsListen := fs.String("metrics-listen", envOr(getenv, "UPDATES_METRICS_LISTEN", defaultMetrics),
+		"internal metrics listen address (UPDATES_METRICS_LISTEN); never route it publicly")
 	dbPath := fs.String("db", envOr(getenv, "UPDATES_DB", defaultDB), "SQLite database for the check counts (UPDATES_DB); its directory must exist")
 	sourceDir := fs.String("source-dir", "", "local directory holding v1/<product>/latest.json; overrides -source")
 	fs.DurationVar(&interval, "reload-interval", interval, "how often to reload the product files (UPDATES_RELOAD_INTERVAL)")
 	if err := fs.Parse(args); err != nil || interval <= 0 {
+		return 2
+	}
+	// One shared address would put /metrics on the public port. Port 0 asks
+	// for a fresh port each time, so two of those never collide.
+	if _, port, _ := net.SplitHostPort(*listen); *metricsListen == *listen && port != "0" {
+		fmt.Fprintln(os.Stderr, "-metrics-listen must differ from -listen")
 		return 2
 	}
 
@@ -117,10 +130,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		logger.Error("listen failed")
 		return 1
 	}
+	mln, err := net.Listen("tcp", *metricsListen)
+	if err != nil {
+		_ = ln.Close()
+		logger.Error("metrics listen failed")
+		return 1
+	}
 	srv := service.NewHTTPServer(*listen, service.NewServer(store, db, logger).Handler())
-	logger.Info("listening", "addr", ln.Addr().String())
+	msrv := service.NewHTTPServer(*metricsListen, metrics.New(db, store, logger, time.Now))
+	logger.Info("listening", "addr", ln.Addr().String(), "metrics_addr", mln.Addr().String())
 	if ready != nil {
-		ready <- ln.Addr()
+		ready <- Addrs{Public: ln.Addr(), Metrics: mln.Addr()}
 	}
 
 	ticker := time.NewTicker(interval)
@@ -140,22 +160,28 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout 
 		<-rollDone
 	}()
 
-	serveErr := make(chan error, 1)
+	// Room for both so neither Serve goroutine blocks on send and leaks.
+	serveErr := make(chan error, 2)
 	go func() { serveErr <- srv.Serve(ln) }()
+	go func() { serveErr <- msrv.Serve(mln) }()
 
+	code := 0
 	select {
 	case err := <-serveErr:
 		if !errors.Is(err, http.ErrServerClosed) {
 			logger.Error("serve failed")
-			return 1
+			code = 1
 		}
 	case <-ctx.Done():
 	}
+	// Both servers stop before the deferred rollup stop and database close.
 	shutCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := srv.Shutdown(shutCtx); err != nil {
-		logger.Error("shutdown failed")
-		return 1
+	for _, s := range []*http.Server{srv, msrv} {
+		if err := s.Shutdown(shutCtx); err != nil {
+			logger.Error("shutdown failed")
+			code = 1
+		}
 	}
-	return 0
+	return code
 }
