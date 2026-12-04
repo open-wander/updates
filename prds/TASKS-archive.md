@@ -13,3 +13,12 @@
 |---|------|-----|--------|-------|
 | 2.1 | Generator library: published releases and advisories to a product file | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `generator` package: Build, DecodeReleases, DecodeAdvisories, Marshal, per-product Configs; fatal errors return no file, marker problems return the file plus an error; fixtures from published Ramble and Wander data |
 | 2.2 | Generator command and scheduled workflow committing `v1/<product>/latest.json` | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `cmd/generate` and `.github/workflows/generate.yml`: every 15 minutes and on dispatch; a failed product keeps its last good file, the others are committed, then the job fails |
+
+## Phase 3: Service
+
+| # | Task | PRD | Status | Notes |
+|---|------|-----|--------|-------|
+| 3.1 | HTTP service: `GET /v1/{product}/latest.json`, `/releases/{version}`, `/healthz`, product file loading and reload | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `internal/service` (source, store, server) and `cmd/updates`: latest.json served byte for byte without ETag, `/releases/{version}` 302, `/healthz`; startup refuses without every product; reload keeps the last good copy; source-scan test for request data |
+| 3.2 | `POST /v1/check`: strict parsing, allowlists, `cluster_id` with role `server` only, daily caps, reply with the `wander` file | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `POST /v1/check` in `internal/service/check.go`: strict json/v2 decode, allowlists, 1 KiB, 415/413/400 fixed bodies, reply = wander file bytes; `Counter` interface (no-op wired), daily caps 256 versions and 1,000,000 requests |
+| 3.3 | SQLite storage, hourly rollup and deletion, 30-day activity, daily counts | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `internal/counts` on modernc.org/sqlite (pure Go, BSD-3-Clause): WAL, single connection, STRICT tables, hourly rollup one transaction per day, 30-day and 13-month retention, metrics queries with no IDs; `-db` flag |
+| 3.4 | Internal metrics endpoint for clusters and agents | [prd-update-check-v1.md](active/prd-update-check-v1.md) | DONE (2026-12-04) | `internal/metrics` on a second listener (`-metrics-listen`, default 127.0.0.1:9090): Prometheus text by hand, yesterday and 30-day gauges plus `_all` totals, product loaded gauge; `docs/metrics.md` |

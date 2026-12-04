@@ -149,3 +149,19 @@
   day's rollup is added (a tiny double-count window, accepted and tested).
 - Advisor review: MINOR. Fixed: the active-window wording (31 calendar days
   including today). Open: counts.ErrorClass duplicates service.countErrorClass.
+
+## 2026-12-04 - Task 3.4: metrics endpoint
+
+- Files: internal/metrics/metrics.go and test, cmd/updates second listener,
+  docs/metrics.md, public-handler 404 test for /metrics, source scan covers
+  internal/metrics.
+- Advisor plan: PROCEED. Separate package (service <- counts import would
+  cycle). Hand routing reads only method and path; query strings ignored, not
+  rejected (reading RawQuery is forbidden). Names carry the period
+  (*_yesterday, *_active_30d) instead of a day label; *_all totals avoid the
+  reserved _total suffix. A metrics address equal to -listen exits 2.
+- Advisor review: MINOR. Fixed: HELP text and docs now say the *_yesterday_all
+  totals sum over versions (an agent or cluster seen under two versions counts
+  twice) and give the 31-day active window. Open nits: a single-entry map loop
+  in a cmd test; ':8080' vs '0.0.0.0:8080' is caught by address-in-use (exit 1),
+  not by the usage check.
