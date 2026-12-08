@@ -75,10 +75,6 @@ job "updates" {
         "traefik.http.routers.updates.tls.certresolver=letsencrypt",
         "traefik.http.routers.updates.middlewares=block-exploits@file,updates-ratelimit",
 
-        # No access log for this router: the service never reads client
-        # addresses, and the proxy does not record them either.
-        "traefik.http.routers.updates.observability.accessLogs=false",
-
         # Per-address limit, held in memory only. An agent checks once a day,
         # and many agents can share one NAT address, so the limit leaves room
         # for them while capping a single flooder.

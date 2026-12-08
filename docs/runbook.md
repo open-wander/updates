@@ -176,10 +176,10 @@ The proxy limits requests per connecting address to an average of 30 a minute
 with a burst of 60. An agent checks once a day, and many agents can share one
 NAT address, so the limit leaves room for them and caps a single flooder.
 
-The router has `observability.accessLogs=false`. The settings are tags on the
-service in the job, so they travel with it.
+The rate-limit settings are tags on the service in the job, so they travel
+with it.
 
-The reverse proxy in front of the service keeps no access log for it. Like any HTTPS server, it sees the connecting IP address while handling the request, but does not record it.
+The proxy's access log records update checks like any other request: the connecting IP address, the time, the method, the path, the status and the user agent. It does not record request bodies, so no instance or cluster ID reaches it.
 
 The service's operational logs contain no IP addresses, request headers or instance identifiers.
 
