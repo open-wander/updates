@@ -1,7 +1,7 @@
 {
   "product": "ramble",
-  "latest": "0.7.2",
-  "release_notes_url": "https://github.com/open-wander/ramble/releases/tag/v0.7.2",
+  "latest": "0.7.3",
+  "release_notes_url": "https://github.com/open-wander/ramble/releases/tag/v0.7.3",
   "advisories": [
     {
       "id": "GHSA-pq9v-vf2c-25hw",
